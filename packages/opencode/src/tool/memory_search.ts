@@ -7,7 +7,7 @@ import DESCRIPTION from "./memory_search.txt"
 
 const Parameters = z.object({
   vulnerability_type: z.string().describe("Filter by vulnerability type (e.g. 'sql_injection', 'xss')").optional(),
-  severity: z.enum(["low", "medium", "high", "critical"]).describe("Filter by minimum severity").optional(),
+  severity: z.enum(["low", "medium", "high", "critical"]).describe("Filter by exact severity level").optional(),
   file_type: z.string().describe("Filter by file extension (e.g. '.ts', '.py')").optional(),
   module: z.string().describe("Filter by module path (e.g. 'src/api')").optional(),
   query: z.string().describe("Full-text search across code and fix descriptions").optional(),
