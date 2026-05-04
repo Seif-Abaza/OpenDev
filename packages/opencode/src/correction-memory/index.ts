@@ -3,7 +3,7 @@ import { makeRuntime } from "@/effect/run-service"
 import { CorrectionEntry, CorrectionIndex, type CorrectionStats } from "./schema"
 import { Global } from "@/global"
 import path from "path"
-import { Log } from "@/util/log"
+
 import * as fs from "fs/promises"
 
 const MEMORY_DIR = "correction-memory"
@@ -21,7 +21,27 @@ export interface CorrectionMemoryQuery {
 }
 
 export namespace CorrectionMemory {
-  const log = Log.create({ service: "correction-memory" })
+  const recordLock: { promise: Promise<void>; resolve: () => void }[] = []
+
+  async function acquireLock(): Promise<() => void> {
+    let resolve: () => void
+    const promise = new Promise<void>((r) => {
+      resolve = r
+    })
+    const entry = { promise, resolve: resolve! }
+    recordLock.push(entry)
+    if (recordLock.length === 1) {
+      entry.resolve()
+    }
+    await entry.promise
+    return () => {
+      const idx = recordLock.indexOf(entry)
+      if (idx >= 0) recordLock.splice(idx, 1)
+      if (recordLock.length > 0) {
+        recordLock[0].resolve()
+      }
+    }
+  }
 
   export interface Interface {
     readonly record: (entry: CorrectionEntry) => Effect.Effect<void>
@@ -72,16 +92,17 @@ export namespace CorrectionMemory {
   }
 
   async function readAllEntries(ids: string[]): Promise<CorrectionEntry[]> {
-    const results: CorrectionEntry[] = []
-    for (const id of ids) {
-      try {
-        const data = await fs.readFile(entryPath(id), "utf-8")
-        results.push(CorrectionEntry.parse(JSON.parse(data)))
-      } catch {
-        // skip corrupted entries
-      }
-    }
-    return results
+    const results = await Promise.all(
+      ids.map(async (id) => {
+        try {
+          const data = await fs.readFile(entryPath(id), "utf-8")
+          return CorrectionEntry.parse(JSON.parse(data))
+        } catch {
+          return null
+        }
+      }),
+    )
+    return results.filter((e): e is CorrectionEntry => e !== null)
   }
 
   async function scanAllEntries(): Promise<CorrectionEntry[]> {
@@ -125,24 +146,29 @@ export namespace CorrectionMemory {
       yield* Effect.promise(() => fs.mkdir(path.join(dir, ENTRIES_DIR), { recursive: true }))
 
       const record = Effect.fn("CorrectionMemory.record")(function* (entry: CorrectionEntry) {
+        const release = yield* Effect.promise(() => acquireLock())
         yield* Effect.promise(async () => {
-          const ep = entryPath(entry.id)
-          await atomicWrite(ep, entry)
+          try {
+            const ep = entryPath(entry.id)
+            await atomicWrite(ep, entry)
 
-          const [index, stats] = await Promise.all([
-            readJSON<CorrectionIndex>(path.join(dir, INDEX_FILE), { ...emptyIndex }),
-            readJSON<CorrectionStats>(path.join(dir, STATS_FILE), { ...emptyStats }),
-          ])
+            const [index, stats] = await Promise.all([
+              readJSON<CorrectionIndex>(path.join(dir, INDEX_FILE), { ...emptyIndex }),
+              readJSON<CorrectionStats>(path.join(dir, STATS_FILE), { ...emptyStats }),
+            ])
 
-          addToIndex(index, entry)
-          await atomicWrite(path.join(dir, INDEX_FILE), index)
+            addToIndex(index, entry)
+            await atomicWrite(path.join(dir, INDEX_FILE), index)
 
-          stats.totalEntries++
-          stats.byType[entry.vulnerability.type] = (stats.byType[entry.vulnerability.type] ?? 0) + 1
-          stats.byOutcome[entry.outcome] = (stats.byOutcome[entry.outcome] ?? 0) + 1
-          const all = await scanAllEntries()
-          stats.avgIterations = all.length > 0 ? all.reduce((s, e) => s + e.iterationCount, 0) / all.length : 0
-          await atomicWrite(path.join(dir, STATS_FILE), stats)
+            stats.totalEntries++
+            stats.byType[entry.vulnerability.type] = (stats.byType[entry.vulnerability.type] ?? 0) + 1
+            stats.byOutcome[entry.outcome] = (stats.byOutcome[entry.outcome] ?? 0) + 1
+            const all = await scanAllEntries()
+            stats.avgIterations = all.length > 0 ? all.reduce((s, e) => s + e.iterationCount, 0) / all.length : 0
+            await atomicWrite(path.join(dir, STATS_FILE), stats)
+          } finally {
+            release()
+          }
         })
       })
 
@@ -190,15 +216,15 @@ export namespace CorrectionMemory {
         return sorted.slice(0, limit ?? 10)
       })
 
-      const getStats = Effect.fn("CorrectionMemory.stats")(function* () {
+      const stats = Effect.fn("CorrectionMemory.stats")(function* () {
         return yield* Effect.promise(() => readJSON<CorrectionStats>(path.join(dir, STATS_FILE), { ...emptyStats }))
       })
 
-      return Service.of({ record, query, search, stats: getStats })
+      return Service.of({ record, query, search, stats })
     }),
   )
 
-  export const defaultLayer = Layer.suspend(() => layer)
+  export const defaultLayer = layer
 
   const { runPromise } = makeRuntime(Service, defaultLayer)
 
