@@ -1,0 +1,1 @@
+Search the correction memory store for past vulnerability fixes. Use this to find how similar vulnerabilities were previously fixed. Returns structured entries with original code, fixed code, vulnerability type, severity, and outcome. Supports filtering by vulnerability type, severity, file type, module, and full-text search.
