@@ -1078,6 +1078,26 @@ export namespace Config {
             .describe("Token buffer for compaction. Leaves enough window to avoid overflow during compaction."),
         })
         .optional(),
+      security: z
+        .object({
+          mode: z.enum(["switching", "escalation"]).optional().describe("Self-correction model routing mode"),
+          model: z
+            .string()
+            .optional()
+            .describe("Model to use for security review in 'switching' mode (format: provider/model)"),
+          threshold: z
+            .enum(["low", "medium", "high", "critical"])
+            .optional()
+            .describe("Minimum vulnerability severity to trigger a correction iteration"),
+          max_iterations: z
+            .number()
+            .int()
+            .positive()
+            .optional()
+            .describe("Maximum correction loop iterations before escalating or stopping"),
+        })
+        .optional()
+        .describe("Self-correction security review configuration"),
       experimental: z
         .object({
           disable_paste_summary: z.boolean().optional(),
