@@ -5,7 +5,7 @@ export type VulnerabilitySeverity = z.infer<typeof VulnerabilitySeverity>
 
 export const CorrectionEntry = z.object({
   id: z.string(),
-  timestamp: z.string(),
+  timestamp: z.number(),
   sessionID: z.string(),
   vulnerability: z.object({
     type: z.string(),
