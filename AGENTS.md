@@ -20,18 +20,18 @@ bun typecheck         # runs turbo typecheck across all packages
 
 ## Packages
 
-| Path | Description |
-|------|-------------|
-| `packages/opencode` | Core CLI + server. Entry: `src/index.ts` |
-| `packages/app` | Web UI (SolidJS, Vite). Entry: `src/index.ts` |
-| `packages/ui` | Shared SolidJS UI components (`@opencode-ai/ui`) |
-| `packages/sdk/js` | TypeScript SDK (`@opencode-ai/sdk`) |
-| `packages/desktop` | Tauri desktop app (wraps `packages/app`) |
-| `packages/desktop-electron` | Electron desktop app |
-| `packages/console/*` | Console/control-panel app (multi-package) |
-| `packages/plugin` | `@opencode-ai/plugin` source |
-| `packages/script` | Shared script helpers |
-| `infra/` | SST/Cloudflare infrastructure (`sst.config.ts`) |
+| Path                        | Description                                      |
+| --------------------------- | ------------------------------------------------ |
+| `packages/opencode`         | Core CLI + server. Entry: `src/index.ts`         |
+| `packages/app`              | Web UI (SolidJS, Vite). Entry: `src/index.ts`    |
+| `packages/ui`               | Shared SolidJS UI components (`@opencode-ai/ui`) |
+| `packages/sdk/js`           | TypeScript SDK (`@opencode-ai/sdk`)              |
+| `packages/desktop`          | Tauri desktop app (wraps `packages/app`)         |
+| `packages/desktop-electron` | Electron desktop app                             |
+| `packages/console/*`        | Console/control-panel app (multi-package)        |
+| `packages/plugin`           | `@opencode-ai/plugin` source                     |
+| `packages/script`           | Shared script helpers                            |
+| `infra/`                    | SST/Cloudflare infrastructure (`sst.config.ts`)  |
 
 ## Architecture
 
@@ -40,12 +40,14 @@ bun typecheck         # runs turbo typecheck across all packages
 Entrypoint: `src/index.ts` — uses `yargs` to register all CLI commands. Middleware on startup runs SQLite schema migrations (`JsonMigration`).
 
 **CLI layer** (`src/cli/cmd/`):
+
 - `run.ts` — default command, boots the interactive TUI
 - `serve.ts` — headless API server (`opencode serve`)
 - `web.ts` — server + opens browser (`opencode web`)
 - `tui/` — the **terminal UI**, a SolidJS app rendered via `@opentui/solid` (a TUI framework for SolidJS). Routes in `routes/{home,session}/`, context providers in `context/`, reusable dialogs in `component/`
 
 **API server** (`src/server/`):
+
 - Built with **Hono** (`hono-openapi` for typed routes, OpenAPI spec generation)
 - `server.ts` — creates Hono app, registers middleware (CORS, basic auth, compression, error handler), WS via `@hono/node-ws`
 - `router.ts` — routes requests to workspace-scoped `Instance` handlers
@@ -53,6 +55,7 @@ Entrypoint: `src/index.ts` — uses `yargs` to register all CLI commands. Middle
 - `instance.ts` — per-workspace server instances (one per open directory)
 
 **Session & Agent** — the core AI loop:
+
 - `session/processor.ts` — Effect-powered LLM request loop: streams LLM responses, executes tool calls, handles overflow/compaction/retry
 - `session/llm.ts` — LLM interaction layer (calls `ai` SDK)
 - `session/message-v2.ts` — message model (assistant, tool, file parts)
@@ -60,12 +63,14 @@ Entrypoint: `src/index.ts` — uses `yargs` to register all CLI commands. Middle
 - `agent/prompt/` — system prompts (compaction, explore, summary, title)
 
 **Tool system** (`src/tool/`):
+
 - Each tool defines a Zod schema + Effect-based execute function
-- 20+ tools: `read`, `write`, `edit`, `bash`, `glob`, `grep`, `codesearch`, `apply_patch`, `webfetch`, `websearch`, `question`, `task`, `ls`, `lsp`, `todo`, `plan`, `skill`, `truncate`, etc.
+- 20+ tools: `read`, `write`, `edit`, `bash`, `glob`, `grep`, `codesearch`, `apply_patch`, `webfetch`, `websearch`, `question`, `task`, `ls`, `lsp`, `todo`, `plan`, `skill`, `truncate`, `memory_search`, etc.
 - `registry.ts` — tool registration and dispatch
 - `schema.ts` — tool parameter schemas
 
 **Provider system** (`src/provider/`):
+
 - Multi-provider LLM support (OpenAI, Anthropic, Google, AWS Bedrock, Azure, Groq, Mistral, Together, xAI, Perplexity, DeepInfra, Cerebras, Cohere, OpenRouter, local models, etc.)
 - `provider.ts` — unified provider interface
 - `transform.ts` — request/response transforms for provider-specific formats
@@ -73,6 +78,7 @@ Entrypoint: `src/index.ts` — uses `yargs` to register all CLI commands. Middle
 - `models.ts` — model listing and selection
 
 **Support subsystems**:
+
 - `lsp/` — LSP client management: launches language servers, manages diagnostics, completions, and code actions (heaviest file: `server.ts` at ~1900 lines)
 - `mcp/` — MCP (Model Context Protocol) client integration (auth, OAuth callback, provider)
 - `pty/` — PTY (pseudo-terminal) with bun/node conditional backends (`pty.bun.ts` / `pty.node.ts`)
@@ -80,7 +86,7 @@ Entrypoint: `src/index.ts` — uses `yargs` to register all CLI commands. Middle
 - `git/` — git integration
 - `file/` — file watching (`watcher.ts`), ripgrep search, file ignore rules
 - `storage/` — SQLite via Drizzle ORM, JSON migration system, schema definitions
-- `config/` — project config loading, TUI config, markdown config
+- `config/` — project config loading, TUI config, markdown config (includes `security.*` fields for self-correction settings)
 - `auth/` — API key authentication
 - `permission/` — permission evaluation and ruleset system
 - `question/` — interactive user prompts
@@ -96,17 +102,19 @@ Entrypoint: `src/index.ts` — uses `yargs` to register all CLI commands. Middle
 - `account/` — user account management (console repo integration, URL management)
 - `acp/` — Agent Client Protocol support (ACP agent, ACP session)
 - `effect/` — Effect.ts wiring (runtime, instance state, logging, OLTP, spawner)
-- `flag/` — feature flags / env-var configuration
+- `flag/` — feature flags / env-var configuration (flags include `OPENCODE_EXPERIMENTAL_SELF_CORRECTION` for correction memory tools)
 - `format/` — code formatter integration
 - `global/` — global paths and data directory management
 - `env/` — environment variable normalization
 - `installation/` — install path, version metadata, isLocal detection
 - `ide/` — IDE detection
+- `correction-memory/` — persistent correction memory store (JSON file-based, indexed by vulnerability type/severity/module, supports query and full-text search via `memory_search` tool)
 - `util/` — 34 utility modules (log, error, fs, process, rpc, keybind, hash, signal, etc.)
 
 ### `packages/app` — Web UI
 
 SolidJS + Vite SPA. Entrypoint: `src/index.ts` (exports app shell + context providers). Key directories:
+
 - `pages/` — top-level routes: `home`, `session`, `directory-layout`, `error`
 - `components/` — 35+ reusable components (dialogs, file tree, prompt input, terminal, settings, titlebar, session panel, model selector, status popover, etc.)
 - `context/` — Reactivity: command palette, language/i18n, server connection, platform detection
@@ -124,6 +132,7 @@ Client library for the OpenCode API. Generated from OpenAPI spec. Exports: `clie
 ### `packages/desktop` — Tauri Desktop App
 
 Rust (Tauri v2) shell wrapping the SolidJS web app. Key files:
+
 - `src/bindings.ts` — auto-generated Tauri Specta bindings (core commands/events). **Never call `invoke` directly**.
 - `src/entry.tsx` — app entry
 - `src/menu.ts` — native menu
@@ -132,6 +141,7 @@ Rust (Tauri v2) shell wrapping the SolidJS web app. Key files:
 ### `packages/desktop-electron` — Electron Desktop App
 
 Electron version of the desktop app. Three-process architecture:
+
 - `src/main/` — main process (IPC handlers registered in `ipc.ts`)
 - `src/preload/` — preload scripts (exposes `window.api`)
 - `src/renderer/` — SolidJS renderer
@@ -139,6 +149,7 @@ Electron version of the desktop app. Three-process architecture:
 ### `packages/console/*` — Console / Control Panel
 
 Multi-package admin console:
+
 - `console/app` — SolidJS + Vite admin SPA
 - `console/core` — backend logic with Drizzle ORM migrations
 - `console/function` — Cloudflare Workers (serverless API handlers)
@@ -152,6 +163,7 @@ SDK for building plugins that extend OpenCode agents. Exports: `tool`, `shell`, 
 ### Infrastructure (`infra/` + `sst.config.ts`)
 
 Deployed via **SST v3** on **Cloudflare**:
+
 - `infra/app.ts` — main API worker (`packages/function/src/api.ts`), web domain, secrets, R2 bucket
 - `infra/console.ts` — console/control-plane deployment
 - `infra/enterprise.ts` — enterprise edition deployment (PlanetScale DB, self-hosted)
