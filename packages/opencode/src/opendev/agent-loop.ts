@@ -27,6 +27,8 @@ import { OpenDevConfig } from "@/opendev/config"
 import { Sandbox } from "@/opendev/sandbox"
 import { MCPReadiness } from "@/opendev/mcp-readiness"
 import { CVEWorker } from "@/opendev/cve/worker"
+import { PoWEngine } from "@/opendev/security/pow-engine"
+import { CVELearning } from "@/opendev/security/cve-learning"
 import { AgentRegistry, AgentLoopError, AgentLoopErrorCode, SecurityAuditStatus } from "@/opendev/types"
 import type { TaskSpecification, ExecutionOptions, TaskResult, SecurityAuditResult } from "@/opendev/types"
 import { SecurityAuditResultSchema } from "@/opendev/types"
@@ -131,20 +133,14 @@ Return PASS or FAIL with brief explanation.`,
   export const layer = Layer.effect(
     Service,
     Effect.gen(function* () {
+      const provider = yield* Provider.Service
       const config = yield* OpenDevConfig.Service
       const fs = yield* AppFileSystem.Service
       const sandbox = yield* Sandbox.Service
       const mcpReadiness = yield* MCPReadiness.Service
       const cveWorker = yield* CVEWorker.Service
-
-      // ═══════════════════════════════════════════════════════
-      // CORE MODEL INVOCATION ENGINE
-      // ═══════════════════════════════════════════════════════
-      //
-      // Uses the existing Provider system:
-      //   Provider.load("providerID/modelID")  →  Model object
-      //   Provider.getLanguage(model)           →  ai SDK language model
-      //   generateObject({ model, ... })        →  structured output
+      const powEngine = yield* PoWEngine.Service
+      const cveLearning = yield* CVELearning.Service
 
       const invokeModel = <T extends z.ZodTypeAny>(
         agentName: string,
@@ -162,27 +158,31 @@ Return PASS or FAIL with brief explanation.`,
           const modelString = getModelString(agentEntry.id)
           const parsed = Provider.parseModel(modelString)
 
-          const model = yield* Effect.promise(() => Provider.getModel(parsed.providerID, parsed.modelID)).pipe(
-            Effect.catch((err: unknown) =>
-              Effect.fail(
-                new AgentLoopError(
-                  `No model for ${agentName} (${modelString}): ${err instanceof Error ? err.message : String(err)}`,
-                  AgentLoopErrorCode.AUDIT_VETO,
+          const model = yield* provider
+            .getModel(parsed.providerID, parsed.modelID)
+            .pipe(
+              Effect.catch((err: unknown) =>
+                Effect.fail(
+                  new AgentLoopError(
+                    `No model for ${agentName} (${modelString}): ${err instanceof Error ? err.message : String(err)}`,
+                    AgentLoopErrorCode.AUDIT_VETO,
+                  ),
                 ),
               ),
-            ),
-          )
+            )
 
-          const language = yield* Effect.promise(() => Provider.getLanguage(model)).pipe(
-            Effect.catch((err: unknown) =>
-              Effect.fail(
-                new AgentLoopError(
-                  `Failed to load language model for ${model.id}: ${err instanceof Error ? err.message : String(err)}`,
-                  AgentLoopErrorCode.AUDIT_VETO,
+          const language = yield* provider
+            .getLanguage(model)
+            .pipe(
+              Effect.catch((err: unknown) =>
+                Effect.fail(
+                  new AgentLoopError(
+                    `Failed to load language model for ${model.id}: ${err instanceof Error ? err.message : String(err)}`,
+                    AgentLoopErrorCode.AUDIT_VETO,
+                  ),
                 ),
               ),
-            ),
-          )
+            )
 
           const result = yield* Effect.promise(() =>
             generateObject({
@@ -304,6 +304,15 @@ Return PASS or FAIL with brief explanation.`,
 
         if (auditResult.status !== SecurityAuditStatus.PASSED) {
           log.error("SECURITY BLOCKED", { task: task.id, findings: auditResult.findings })
+          if (options?.requirePoW) {
+            yield* powEngine.generateReport({
+              taskId: task.id,
+              flaggedCode: codeContent,
+              auditResult,
+              scanContext: { framework: "node", language: "typescript", dependencies: {}, codeType: "backend" },
+              requirePoW: false,
+            }).pipe(Effect.ignore)
+          }
           const howToFixMd = yield* invokeModel(
             "Elephant (free)",
             {
@@ -355,7 +364,13 @@ Return PASS or FAIL with brief explanation.`,
         yield* fs.writeWithDirs(path.join(docDir, "HowToFix.md"), fixResult.documentation)
 
         if (options?.requirePoW && auditResult.findings.length > 0) {
-          yield* generateSecurityPoW(config.projectsDir, task, auditResult)
+          yield* powEngine.generateReport({
+            taskId: task.id,
+            flaggedCode: codeContent,
+            auditResult,
+            scanContext: { framework: "node", language: "typescript", dependencies: {}, codeType: "backend" },
+            requirePoW: true,
+          }).pipe(Effect.ignore)
         }
 
         return {
@@ -376,6 +391,7 @@ Return PASS or FAIL with brief explanation.`,
         yield* Effect.scoped(cveWorker.startSync).pipe(
           Effect.retry({ schedule: Schedule.exponential(5000).pipe(Schedule.jittered) }),
         )
+        yield* cveLearning.startSync
         yield* sandbox.cleanup().pipe(Effect.repeat(Schedule.fixed(60 * 60 * 1000)))
         log.info("background workers started")
       }) as unknown as Interface["startBackgroundWorkers"]
@@ -388,39 +404,7 @@ Return PASS or FAIL with brief explanation.`,
   // HELPERS
   // ───────────────────────────────────────────────────────────
 
-  function generateSecurityPoW(
-    projectsDir: string,
-    task: TaskSpecification,
-    auditResult: SecurityAuditResult,
-  ): Effect.Effect<void> {
-    return Effect.gen(function* () {
-      if (auditResult.findings.length === 0) return
-      const content = [
-        `# Security Research PoC: ${task.id}`,
-        `**Task**: ${task.description}`,
-        `**Generated**: ${new Date().toISOString()}`,
-        "",
-        "## Vulnerability Findings",
-        ...auditResult.findings.map((f) => `- ${f}`),
-        "",
-        "## Detection Vectors (Educational)",
-        "",
-        "### Nmap",
-        "```bash\nnmap -sV --script vuln <target>\n```",
-        `Would identify: ${auditResult.findings.join(", ")}`,
-        "",
-        "### Defensive Hardening",
-        "- Use parameterized queries to prevent injection",
-        "- Validate all inputs server-side",
-        "- Apply principle of least privilege",
-        "",
-        "> **IMPORTANT**: This report is for DEFENSIVE hardening purposes only.",
-      ].join("\n")
-
-      yield* Effect.promise(() => Bun.write(path.join(projectsDir, task.id, "SECURITY_LAB_REPORT.md"), content))
-    }).pipe(Effect.ignore)
-  }
-
+  // PoW generation delegated to PoWEngine service (src/opendev/security/pow-engine.ts)
   // ───────────────────────────────────────────────────────────
   // DEFAULT LAYER
   // ───────────────────────────────────────────────────────────

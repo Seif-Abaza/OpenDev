@@ -55,6 +55,8 @@ export { OpenDevConfig } from "./config"
 export { Sandbox } from "./sandbox"
 export { MCPReadiness } from "./mcp-readiness"
 export { CVEWorker } from "./cve/worker"
+export { PoWEngine } from "./security/pow-engine"
+export { CVELearning } from "./security/cve-learning"
 export { AgentLoop } from "./agent-loop"
 
 // ── CVE Schema ──────────────────────────────────────────────

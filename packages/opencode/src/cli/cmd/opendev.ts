@@ -16,6 +16,8 @@ import { AgentLoop } from "../../opendev/agent-loop"
 import { CVEWorker } from "../../opendev/cve/worker"
 import { Sandbox } from "../../opendev/sandbox"
 import { MCPReadiness } from "../../opendev/mcp-readiness"
+import { PoWEngine } from "../../opendev/security/pow-engine"
+import { CVELearning } from "../../opendev/security/cve-learning"
 import { AppFileSystem } from "../../filesystem"
 import { Effect, Layer } from "effect"
 
@@ -79,7 +81,10 @@ export const OpenDevRunTaskCommand = cmd({
         Effect.gen(function* () {
           const agentLoop = yield* AgentLoop.Service
           return yield* agentLoop.executeTask(task, { requirePoW: args.pow })
-        }).pipe(Effect.provide(AgentLoop.defaultLayer)),
+        }).pipe(Effect.provide(AgentLoop.defaultLayer.pipe(
+          Layer.provide(PoWEngine.defaultLayer),
+          Layer.provide(CVELearning.defaultLayer),
+        ))),
       )
 
       spinner.stop(result.status === "COMPLETED" ? "Task completed" : `Task: ${result.status}`)

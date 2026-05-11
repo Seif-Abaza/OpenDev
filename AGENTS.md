@@ -4,7 +4,7 @@
 - Default branch is `dev`; local `main` may not exist, use `origin/dev` for diffs
 - Package manager: `bun` (not npm/pnpm/yarn)
 - `package.json` `type: "module"` — all code is ESM
-- After Unit test upgrade from packages/opencode to ../OpenDev , in ../OpenDev is only for final version 
+
 ## Commands
 
 ```bash
