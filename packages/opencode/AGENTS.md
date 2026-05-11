@@ -67,3 +67,120 @@ const cb = Instance.bind((err, evts) => {
 })
 nativeAddon.subscribe(dir, cb)
 ```
+
+---
+
+## Autonomous Capability System
+
+Added as a non-invasive overlay on top of existing OpenCode core. All modules follow existing Effect-TS patterns (Service + Interface + Layer + Context, InstanceState, makeRuntime).
+
+### Modules
+
+| Module      | Files                                                                                | Service                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| Router      | `src/router/types.ts`, `router.ts`                                                   | `Router.Service` — keyword-based task classifier + complexity scorer + capability selector |
+| Capability  | `src/capability/types.ts`, `registry.ts`, `loader.ts`, `engine.ts`                   | `CapabilityRegistry`, `CapabilityLoader`, `CapabilityEngine` — lazy-load feature modules   |
+| Security    | `src/security/types.ts`, `scanner.ts`, `cve.ts`, `ast-scan.ts`                       | `SecurityScanner` (regex secrets), `CveService` (CVE index), `AstScanner` (vuln patterns)  |
+| API Intel   | `src/api-intel/types.ts`, `json-to-types.ts`, `openapi-infer.ts`, `sdk-generator.ts` | `JsonToTypes`, `OpenApiInfer`, `SdkGenerator`                                              |
+| Simulation  | `src/simulation/types.ts`, `vfs.ts`, `runner.ts`                                     | `VirtualFileSystem` (in-memory), `SimulationRunner` (dry-run)                              |
+| Reactive    | `src/reactive/types.ts`, `pipeline.ts`, `scheduler.ts`                               | `ReactivePipeline` (composable steps), `Scheduler` (parallel exec)                         |
+| Memory      | `src/memory/types.ts`, `db.ts`, `store.ts`, `vector.ts`                              | `MemoryStore` (Drizzle SQLite), `VectorStore` (TF-IDF cosine similarity)                   |
+| Learning    | `src/learning/types.ts`, `reward.ts`, `optimizer.ts`                                 | `RewardFn` (success+latency+cost), `Optimizer` (EMA weight adjustment)                     |
+| Reflection  | `src/reflection/types.ts`, `critique.ts`, `improve.ts`                               | `Critique` (post-exec analysis), `Improve` (suggestion generator)                          |
+| Integration | `src/session/capability-integration.ts`, `provider/smart-router.ts`                  | Wraps existing processor + provider with routing                                           |
+
+### Key patterns
+
+- Each service has `Interface`, `Service extends Context.Service<...>`, and `layer: Layer.Layer<...>`
+- Router uses keyword-based classification with complexity formula: `tokenEstimate * 0.4 + codeIndicators * 0.3 + nestedDepth * 0.3`
+- All capabilities are **lazy-loaded** via `CapabilityLoader` (no startup cost)
+- Memory auto-prunes at 10K entries (every 100 inserts)
+- Vector search uses TF-IDF + cosine similarity (zero deps)
+- Reward function: `0.6*success + 0.2*latency_eff + 0.2*cost_eff - 0.5*failure`
+
+---
+
+## Self-Correction Loop
+
+Extends the session processor with post-generation security review. Based on spec at `docs/superpowers/specs/2026-05-04-self-correction-loop-design.md`.
+
+### Files
+
+| File                                  | Purpose                                                                                                          |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `src/correction-memory/schema.ts`     | `CorrectionEntry`, `CorrectionIndex`, `CorrectionStats` Zod schemas                                              |
+| `src/correction-memory/index.ts`      | `CorrectionMemory.Service` — persistent store with compound-indexed query + full-text search                     |
+| `src/agent/prompt/security.txt`       | Security Expert system prompt (OWASP Top 10, injection, memory safety)                                           |
+| `src/tool/security_review.ts`         | `SecurityReviewTool` — pattern-based vuln scanner (eval, innerHTML, exec, secrets, new Function, document.write) |
+| `src/tool/prompt/security_review.txt` | Security review LLM prompt                                                                                       |
+| `src/tool/memory_search.ts`           | **Pre-existing** — `memory_search` tool for querying correction history                                          |
+
+### Agents
+
+- `security_expert` — read-only subagent registered in `src/agent/agent.ts`, uses `security.txt` prompt, write/edit/bash denied
+- Registered under `OPENCODE_EXPERIMENTAL_SELF_CORRECTION` flag (enable with `OPENCODE_EXPERIMENTAL_SELF_CORRECTION=true`)
+
+### TUI Commands (Ctrl+P + `/` autocomplete)
+
+Added in `src/cli/cmd/tui/app.tsx`:
+
+| Command               | Value                        | Slash                                                |
+| --------------------- | ---------------------------- | ---------------------------------------------------- |
+| **Security mode**     | `security.mode`              | `/switching_mode`, `/security-mode`                  |
+| **Security review**   | `security.review`            | `/security_review`, `/review-security`, `/vuln-scan` |
+| **Correction memory** | `security.correction-memory` | `/correction_memory`, `/fix-memory`, `/corrections`  |
+
+Dialog component: `src/cli/cmd/tui/ui/dialog-switching-mode.tsx`
+
+- Shows current mode (`switching` vs `escalation`) with descriptions
+- Persists to `~/.opencode/kv.json` via `kv.set("security.mode", ...)`
+- Uses `box` with `flexDirection="row"` for inline layouts — **never nest `<text>` inside `<text>`** (TUI renderer doesn't support it)
+
+### Mode indicator
+
+- Home footer: shows `switching` label next to version when mode is `switching` (file: `feature-plugins/home/footer.tsx`)
+- Sidebar footer: same indicator via `kv.get("security.mode", "escalation")` (file: `feature-plugins/sidebar/footer.tsx`)
+- Use `kv.get(key, default)` pattern with `as string` cast for dynamic values (TS infers literal type from default)
+
+---
+
+## Tests
+
+| Area              | Tests  | Files                                                            |
+| ----------------- | ------ | ---------------------------------------------------------------- |
+| Router            | 11     | `test/router/types.test.ts`, `router.test.ts`                    |
+| Capability        | 4      | `test/capability/registry.test.ts`                               |
+| Security          | 8      | `test/security/types.test.ts`, `cve.test.ts`, `ast-scan.test.ts` |
+| API Intel         | 4      | `test/api-intel/json-to-types.test.ts`, `openapi-infer.test.ts`  |
+| Simulation        | 8      | `test/simulation/vfs.test.ts`, `runner.test.ts`                  |
+| Reactive          | 4      | `test/reactive/pipeline.test.ts`, `scheduler.test.ts`            |
+| Memory            | 7      | `test/memory/store.test.ts`, `vector.test.ts`                    |
+| Learning          | 4      | `test/learning/reward.test.ts`, `optimizer.test.ts`              |
+| Reflection        | 2      | `test/reflection/critique.test.ts`, `improve.test.ts`            |
+| Skill             | 1      | `test/skill/auto-generator.test.ts`                              |
+| Correction Memory | 8      | `test/correction-memory/schema.test.ts`, `index.test.ts`         |
+| Security Review   | 6      | `test/tool/security_review.test.ts`                              |
+| Agent             | 2      | `test/agent/security-agent.test.ts`                              |
+| TUI Dialog        | 7      | `test/tui/dialog-switching-mode.test.ts`                         |
+| **Total**         | **76** | **24 files**                                                     |
+
+### Run
+
+```bash
+# All new tests
+bun test test/router/ test/capability/ test/security/ test/api-intel/ test/simulation/ test/reactive/ test/memory/ test/learning/ test/reflection/ test/skill/auto-generator.test.ts test/correction-memory/ test/tool/security_review.test.ts test/agent/security-agent.test.ts test/tui/dialog-switching-mode.test.ts
+```
+
+---
+
+## Bug fixes applied
+
+| File                                           | Issue                                                         | Fix                                    |
+| ---------------------------------------------- | ------------------------------------------------------------- | -------------------------------------- |
+| `src/mcp/index.ts:189`                         | Extra `)` breaking `.pipe()` chain                            | Removed dangling paren                 |
+| `src/mcp/index.ts:38,48`                       | `typeof MCPToolDef` on type alias                             | Changed to `MCPToolDef[]`              |
+| `src/snapshot/index.ts:81,90`                  | `Semaphore.available`/`Effect.onRelease` removed in Effect v4 | Used simple Map-based lock             |
+| `src/provider/sdk/copilot/...:345-382`         | Corrupted duplicate code block                                | Removed 38-line duplicate              |
+| `src/provider/sdk/copilot/...:312,314`         | Undefined `topN`, `systemPrompt`                              | Added default values                   |
+| `src/tool/multiedit.ts:57`                     | `results.at(-1)` possibly undefined                           | Added `?.` fallback                    |
+| `src/cli/cmd/tui/ui/dialog-switching-mode.tsx` | Nested `<text>` elements unsupported by TUI                   | Changed to `<box flexDirection="row">` |

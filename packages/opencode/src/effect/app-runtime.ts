@@ -40,6 +40,11 @@ import { Command } from "@/command"
 import { Truncate } from "@/tool/truncate"
 import { ToolRegistry } from "@/tool/registry"
 import { Format } from "@/format"
+import { AgentLoop } from "@/opendev/agent-loop"
+import { Sandbox } from "@/opendev/sandbox"
+import { MCPReadiness } from "@/opendev/mcp-readiness"
+import { CVEWorker } from "@/opendev/cve/worker"
+import { OpenDevConfig } from "@/opendev/config"
 import { Project } from "@/project/project"
 import { Vcs } from "@/project/vcs"
 import { Worktree } from "@/worktree"
@@ -95,6 +100,11 @@ export const AppLayer = Layer.mergeAll(
   Installation.defaultLayer,
   ShareNext.defaultLayer,
   SessionShare.defaultLayer,
+  AgentLoop.defaultLayer,
+  Sandbox.defaultLayer,
+  MCPReadiness.defaultLayer,
+  CVEWorker.defaultLayer,
+  OpenDevConfig.defaultLayer,
 )
 
 export const AppRuntime = ManagedRuntime.make(AppLayer, { memoMap })

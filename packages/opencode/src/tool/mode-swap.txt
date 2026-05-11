@@ -1,0 +1,9 @@
+Transition from PLAN to BUILD mode. Call this tool when the plan is complete and reviewed, to switch the active agent from the orchestrator/plan agent to the build agent so implementation can begin.
+
+This tool:
+1. Asks the user to confirm the mode swap
+2. On confirmation, creates a new user message with agent="build"
+3. Records the transition in persistent state
+4. Returns control to the build agent
+
+Only call this after all 5 phases of the pipeline are complete and the user has reviewed the plan.

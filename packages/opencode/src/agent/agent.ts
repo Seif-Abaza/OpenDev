@@ -13,6 +13,13 @@ import PROMPT_COMPACTION from "./prompt/compaction.txt"
 import PROMPT_EXPLORE from "./prompt/explore.txt"
 import PROMPT_SUMMARY from "./prompt/summary.txt"
 import PROMPT_TITLE from "./prompt/title.txt"
+import PROMPT_SECURITY from "./prompt/security.txt"
+import PROMPT_ANALYZER from "./prompt/analyzer.txt"
+import PROMPT_SKILL_LIBRARIAN from "./prompt/skill-librarian.txt"
+import PROMPT_SYSTEM_ENVIRONMENT from "./prompt/system-environment.txt"
+import PROMPT_ARCHITECT_PLANNER from "./prompt/architect-planner.txt"
+import PROMPT_ORCHESTRATOR from "./prompt/orchestrator.txt"
+import PROMPT_ROUTER from "./prompt/router.txt"
 import { Permission } from "@/permission"
 import { mergeDeep, pipe, sortBy, values } from "remeda"
 import { Global } from "@/global"
@@ -183,6 +190,159 @@ export namespace Agent {
               prompt: PROMPT_EXPLORE,
               options: {},
               mode: "subagent",
+              native: true,
+            },
+            security_expert: {
+              name: "security_expert",
+              description:
+                "Security-focused subagent for vulnerability analysis. Reviews code changes against OWASP Top 10, injection, XSS, command injection, and other security patterns.",
+              mode: "subagent",
+              permission: Permission.merge(
+                defaults,
+                Permission.fromConfig({
+                  write: "deny",
+                  edit: "deny",
+                  bash: "deny",
+                  apply_patch: "deny",
+                }),
+                user,
+              ),
+              prompt: PROMPT_SECURITY,
+              options: {},
+            },
+            router: {
+              name: "router",
+              description:
+                "Classifies user requests and maps them to the optimal module/role combination from the OpenDev routing table (Logic Architect, Strategic Orchestrator, Senior Code Builder, etc.).",
+              mode: "subagent",
+              permission: Permission.merge(
+                defaults,
+                Permission.fromConfig({
+                  "*": "deny",
+                  read: "allow",
+                  glob: "allow",
+                  grep: "allow",
+                  bash: "deny",
+                  write: "deny",
+                  edit: "deny",
+                }),
+                user,
+              ),
+              prompt: PROMPT_ROUTER,
+              options: {},
+              native: true,
+            },
+            orchestrator: {
+              name: "orchestrator",
+              description:
+                "Meta-agent that manages a 5-phase pipeline (analyze, discover skills, check tools, plan, execute). Dispatches specialized subagents for each phase.",
+              mode: "primary",
+              permission: Permission.merge(
+                defaults,
+                Permission.fromConfig({
+                  question: "allow",
+                  plan_exit: "allow",
+                  task: "allow",
+                  orchestrator_state: "allow",
+                  mode_swap: "allow",
+                  tool_check: "allow",
+                  write: "deny",
+                  edit: "deny",
+                  apply_patch: "deny",
+                }),
+                user,
+              ),
+              prompt: PROMPT_ORCHESTRATOR,
+              options: {},
+              native: true,
+            },
+            analyzer: {
+              name: "analyzer",
+              description:
+                "Phase 1 agent. Deep-scans user requests and project state to produce a structured 'State of Play' report.",
+              mode: "subagent",
+              permission: Permission.merge(
+                defaults,
+                Permission.fromConfig({
+                  "*": "deny",
+                  read: "allow",
+                  grep: "allow",
+                  glob: "allow",
+                  bash: "allow",
+                  webfetch: "allow",
+                  websearch: "allow",
+                  codesearch: "allow",
+                }),
+                user,
+              ),
+              prompt: PROMPT_ANALYZER,
+              options: {},
+              native: true,
+            },
+            "skill-librarian": {
+              name: "skill-librarian",
+              description:
+                "Phase 2 agent. Queries available skills and selects relevant ones for the implementation phase.",
+              mode: "subagent",
+              permission: Permission.merge(
+                defaults,
+                Permission.fromConfig({
+                  "*": "deny",
+                  read: "allow",
+                  grep: "allow",
+                  glob: "allow",
+                  skill: "allow",
+                }),
+                user,
+              ),
+              prompt: PROMPT_SKILL_LIBRARIAN,
+              options: {},
+              native: true,
+            },
+            "system-env": {
+              name: "system-env",
+              description: "Phase 3 agent. Cross-references required toolset against host machine installations.",
+              mode: "subagent",
+              permission: Permission.merge(
+                defaults,
+                Permission.fromConfig({
+                  "*": "deny",
+                  read: "allow",
+                  grep: "allow",
+                  glob: "allow",
+                  bash: "allow",
+                }),
+                user,
+              ),
+              prompt: PROMPT_SYSTEM_ENVIRONMENT,
+              options: {},
+              native: true,
+            },
+            architect: {
+              name: "architect",
+              description: "Phase 4 agent. Updates AGENTS.md and writes detailed implementation plans.",
+              mode: "subagent",
+              permission: Permission.merge(
+                defaults,
+                Permission.fromConfig({
+                  "*": "deny",
+                  read: "allow",
+                  grep: "allow",
+                  glob: "allow",
+                  bash: "allow",
+                  write: "allow",
+                  edit: "allow",
+                  external_directory: {
+                    "*": "deny",
+                    [path.join(".opencode", "plans", "*.md")]: "allow",
+                    [path.relative(Instance.worktree, path.join(Global.Path.data, path.join("plans", "*.md")))]:
+                      "allow",
+                  },
+                }),
+                user,
+              ),
+              prompt: PROMPT_ARCHITECT_PLANNER,
+              options: {},
               native: true,
             },
             compaction: {

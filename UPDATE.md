@@ -127,7 +127,257 @@ This update transforms OpenCode into a **Capability-Oriented Autonomous System**
                                  │  reflection/)   │
                                  └─────────────────┘
 ```
+التحديث الذي عرضته هو إعادة تصميم معماري (Architectural overhaul) أكثر منه “ميزة جديدة” واحدة. الفكرة الأساسية: تحويل OpenCode من نظام تنفيذ أوامر إلى **نظام قدرات (Capability-Oriented Autonomous System)** مع طبقات إدراك، توجيه، تنفيذ، وتعلم ذاتي.
 
+سأفككه لك بشكل عملي بدون تزيين:
+
+---
+
+## 1) التغيير الجوهري (Core Shift)
+
+### قبل التحديث:
+
+* تنفيذ مباشر (Command → Execution)
+* منطق خطي داخل الـ session
+* قدرات مدمجة داخل الكود
+
+### بعد التحديث:
+
+* Pipeline ذكي:
+  **Input → Router → Capability Engine → Modules → Learning Loop**
+
+بمعنى:
+
+> النظام لم يعد “ينفذ طلبات”، بل “يقرر كيف ينفذها”.
+
+---
+
+## 2) طبقة التوجيه (Router Layer)
+
+المكون الجديد:
+
+* `Router.Service`
+
+وظيفته:
+
+* تصنيف الطلب (Security / API / Simulation / General)
+* حساب “Complexity Score”
+* اختيار المسار الأنسب
+
+مثال عملي:
+
+* طلب بسيط → direct execution
+* طلب تحليل ثغرات → Security capability
+* طلب SDK generation → API Intelligence module
+
+هذا يحول النظام إلى **dispatcher ذكي بدل executor ثابت**.
+
+---
+
+## 3) Capability Engine (قلب النظام)
+
+المكون:
+
+* `CapabilityEngine.Service`
+
+وظيفته:
+
+* تحميل القدرات عند الحاجة (lazy loading)
+* عزل الأخطاء بين modules
+* تنفيذ capability pipeline
+
+النتيجة:
+
+* تقليل coupling
+* قابلية توسع أعلى
+* إضافة features بدون كسر core
+
+---
+
+## 4) القدرات الجديدة (Core Capabilities Layer)
+
+### Security Layer
+
+* كشف secrets (API keys, tokens)
+* CVE matching محلي
+* AST static analysis (eval, exec, innerHTML)
+
+وظيفته: تحويل النظام إلى static security scanner.
+
+---
+
+### API Intelligence Layer
+
+* JSON → TypeScript types
+* OpenAPI inference
+* SDK generator
+
+هذه عمليًا تحول النظام إلى:
+
+> API reverse-engineering + code generation engine
+
+---
+
+### Simulation Layer
+
+* Virtual File System (VFS)
+* Dry-run execution
+* Diff tracking
+
+هذا مهم جدًا لأنه يضيف:
+
+> “اختبار قبل التنفيذ” بدل التنفيذ المباشر
+
+---
+
+### Reactive Layer
+
+* Pipeline system
+* Parallel execution scheduler
+
+يعني:
+
+> من execution خطي → execution متوازي ومركب
+
+---
+
+## 5) طبقة الذاكرة (Memory System)
+
+* SQLite-backed memory store
+* indexed by hash / route / time
+* auto pruning (10K limit)
+
+ثم تمت إضافة:
+
+* Vector similarity search (TF-IDF)
+
+النتيجة:
+
+> النظام أصبح يتذكر ويقارن ويعيد استخدام التجارب السابقة
+
+---
+
+## 6) طبقة التعلم (Learning System)
+
+### Reward Function:
+
+```text
+reward = 0.6*success + 0.2*latency_eff + 0.2*cost_eff - 0.5*failure
+```
+
+وظيفتها:
+
+* تقييم جودة التنفيذ
+
+### Optimizer:
+
+* EMA-based weight updates
+* learning rate 0.1
+
+هذا يجعل النظام:
+
+> يتكيف تدريجيًا مع أفضل مسارات التنفيذ
+
+---
+
+## 7) Reflection Layer (Self-Critique)
+
+* تحليل بعد التنفيذ
+* اكتشاف الأخطاء المتكررة
+* اقتراح تحسينات
+
+هذه الطبقة تحول النظام من:
+
+> stateless execution → self-improving system
+
+---
+
+## 8) Smart Provider Routing
+
+* اختيار model بناءً على:
+
+  * complexity
+  * latency
+  * cost
+
+يعني:
+
+> ليس كل طلب يذهب لنفس الـ model
+
+---
+
+## 9) Auto Skill Generation
+
+* يولد skills من patterns في memory
+* شروط صارمة (freq ≥ 5، success ≥ 70%)
+
+الهدف:
+
+> النظام يخلق قدراته بنفسه بمرور الوقت (semi-autonomous expansion)
+
+---
+
+## 10) أهم نتيجة معمارية
+
+النظام الآن أصبح:
+
+### 1. Hierarchical
+
+Router → Engine → Capability → Execution
+
+### 2. Modular
+
+كل feature isolated module
+
+### 3. Adaptive
+
+Memory + Learning + Reflection
+
+### 4. Hybrid Execution Model
+
+* deterministic execution
+* * probabilistic optimization
+
+---
+
+## 11) التقييم الصريح (بدون مجاملة)
+
+### نقاط قوة:
+
+* تصميم ممتاز لفصل المسؤوليات
+* قابلية توسع عالية جدًا
+* إدخال learning loop حقيقي (مش مجرد logging)
+* إضافة simulation قبل التنفيذ (مهم جدًا)
+
+### نقاط ضعف / مخاطر:
+
+* زيادة التعقيد بشكل كبير (over-engineering risk)
+* TF-IDF vector store بدائي مقارنة بـ embeddings الحديثة
+* reward function بسيط وقد يسبب bias
+* auto-skill generator قد ينتج “skills غير مفيدة” إذا لم يراقب جيدًا
+
+---
+
+## 12) تحسينات متقدمة (لو تريد رفعه لمستوى أقوى)
+
+إذا هذا النظام يستمر:
+
+1. استبدال TF-IDF بـ embedding model (e.g. sentence-transformers)
+2. إضافة policy-based routing بدل rule-based router
+3. إدخال reinforcement learning فعلي بدل EMA optimizer
+4. sandbox execution isolation (security hardening)
+5. capability versioning system (critical للمستقبل)
+
+---
+
+إذا تريد الخطوة التالية بشكل عملي، أقدر أحول هذا النظام إلى:
+
+* **High-level system design document (production architecture)**
+* أو **attack surface + security review**
+* أو **optimization plan لتحويله إلى autonomous agent framework حقيقي**
+
+
+```
 ## How to Build and Replace the Installed Binary
 
 ### Quick start (build & replace in one shot)

@@ -6,6 +6,7 @@ import { SessionID, MessageID } from "../session/schema"
 import { MessageV2 } from "../session/message-v2"
 import { Agent } from "../agent/agent"
 import type { SessionPrompt } from "../session/prompt"
+import { Provider } from "../provider/provider"
 import { Config } from "../config/config"
 import { Effect } from "effect"
 import { Log } from "@/util/log"
@@ -29,6 +30,12 @@ const parameters = z.object({
     )
     .optional(),
   command: z.string().describe("The command that triggered this task").optional(),
+  model: z
+    .string()
+    .describe(
+      "Optional model override in 'providerID/modelID' format (e.g. 'anthropic/claude-sonnet-4-20250514'). Overrides the subagent's default model for this task.",
+    )
+    .optional(),
 })
 
 export const TaskTool = Tool.define(
@@ -100,10 +107,12 @@ export const TaskTool = Tool.define(
       const msg = yield* Effect.sync(() => MessageV2.get({ sessionID: ctx.sessionID, messageID: ctx.messageID }))
       if (msg.info.role !== "assistant") return yield* Effect.fail(new Error("Not an assistant message"))
 
-      const model = next.model ?? {
-        modelID: msg.info.modelID,
-        providerID: msg.info.providerID,
-      }
+      const model = params.model
+        ? Provider.parseModel(params.model)
+        : (next.model ?? {
+            modelID: msg.info.modelID,
+            providerID: msg.info.providerID,
+          })
 
       yield* ctx.metadata({
         title: params.description,

@@ -44,11 +44,31 @@ function Mcp(props: { api: TuiPluginApi }) {
   )
 }
 
+function ModeBadge(props: { api: TuiPluginApi }) {
+  const theme = () => props.api.theme.current
+  const mode = () => props.api.kv.get("security.mode", "escalation") as string
+  const orchActive = () => props.api.kv.get("orch.active", false) as boolean
+  const orchMode = () => props.api.kv.get("orch.mode", "plan") as string
+  const orchPhase = () => props.api.kv.get("orch.phase", "1") as string
+
+  return (
+    <box flexDirection="row" gap={1}>
+      <Show when={mode().toLowerCase() === "switching"}>
+        <text fg={theme().error}>Switching</text>
+      </Show>
+      <Show when={orchActive()}>
+        <text fg={theme().primary}>{orchMode() === "build" ? "build" : `Plan:P${orchPhase()}`}</text>
+      </Show>
+    </box>
+  )
+}
+
 function Version(props: { api: TuiPluginApi }) {
   const theme = () => props.api.theme.current
 
   return (
-    <box flexShrink={0}>
+    <box flexShrink={0} gap={1}>
+      <ModeBadge api={props.api} />
       <text fg={theme().textMuted}>{props.api.app.version}</text>
     </box>
   )

@@ -1,0 +1,198 @@
+{
+  "$schema": "OpenDev System Flow — Module-to-Phase Lifecycle Mapping",
+  "version": "1.0",
+  "phases": {
+    "0": {
+      "name": "Routing",
+      "description": "Intent classification and module dispatch decision",
+      "primary_modules": [
+        {
+          "module": "DeepSeek Reasoner",
+          "role": "Logic & Math Architect",
+          "responsibility": "Complex routing decisions, task decomposition, capability matching"
+        },
+        {
+          "module": "MiniMax M2.5 (free)",
+          "role": "Strategic Orchestrator",
+          "responsibility": "Pipeline orchestration dispatch, multi-task sequencing"
+        }
+      ],
+      "fallback_module": {
+        "module": "MiniMax M2.5 Free",
+        "role": "Alternative Planner",
+        "responsibility": "Secondary routing when primary unavailable"
+      },
+      "output": "Routing decision with module allocation per subtask"
+    },
+    "1": {
+      "name": "Analysis",
+      "description": "Deep situational analysis of request and project state",
+      "primary_modules": [
+        {
+          "module": "Big Pickle",
+          "role": "Legacy Code Analyst",
+          "responsibility": "Deep codebase scan, dependency mapping, architectural extraction"
+        },
+        {
+          "module": "Gemma 4 31B (free)",
+          "role": "Context Integrator",
+          "responsibility": "Large context merging, project-wide awareness, cross-file relationships"
+        },
+        {
+          "module": "DeepSeek Reasoner",
+          "role": "Logic & Math Architect",
+          "responsibility": "Complex algorithmic analysis, design pattern identification"
+        }
+      ],
+      "fallback_module": {
+        "module": "Gemma 3 27B (free)",
+        "role": "Prompt Engineer",
+        "responsibility": "Analysis prompt refinement if initial analysis unclear"
+      },
+      "output": "Structured 'State of Play' report"
+    },
+    "2": {
+      "name": "Discovery",
+      "description": "Skill discovery and capability selection",
+      "primary_modules": [
+        {
+          "module": "MiniMax M2.5 (free)",
+          "role": "Strategic Orchestrator",
+          "responsibility": "Skill discovery strategy, relevance ranking, selection"
+        },
+        {
+          "module": "Elephant (free)",
+          "role": "Documentation Expert",
+          "responsibility": "Skill documentation review, capability inventory"
+        }
+      ],
+      "fallback_module": {
+        "module": "MiniMax M2.5 Free",
+        "role": "Alternative Planner",
+        "responsibility": "Fallback skill discovery if primary planner unavailable"
+      },
+      "output": "Selected skill set for implementation phase"
+    },
+    "3": {
+      "name": "Readiness",
+      "description": "Tool and environment verification",
+      "primary_modules": [
+        {
+          "module": "LFM2.5-1.2B-Thinking (free)",
+          "role": "Micro-Logic Verifier",
+          "responsibility": "Fast tool version checks, dependency verification, env validation"
+        },
+        {
+          "module": "DeepSeek Chat",
+          "role": "Fast Prototyping",
+          "responsibility": "Quick environment setup scripts, config scaffolding"
+        }
+      ],
+      "fallback_module": {
+        "module": "Gemma 3 27B (free)",
+        "role": "Prompt Engineer",
+        "responsibility": "Readiness prompt optimization if verifications are ambiguous"
+      },
+      "output": "Tool availability report and environment status"
+    },
+    "4": {
+      "name": "Planning",
+      "description": "Strategic plan generation and architecture design",
+      "primary_modules": [
+        {
+          "module": "MiniMax M2.5 (free)",
+          "role": "Strategic Orchestrator",
+          "responsibility": "Primary plan authorship, multi-step decomposition, agent coordination"
+        },
+        {
+          "module": "DeepSeek Reasoner",
+          "role": "Logic & Math Architect",
+          "responsibility": "Architecture decisions, algorithm selection, design validation"
+        },
+        {
+          "module": "Big Pickle",
+          "role": "Legacy Code Analyst",
+          "responsibility": "Context provision, historical pattern analysis, skill vectorization"
+        }
+      ],
+      "fallback_module": {
+        "module": "MiniMax M2.5 Free",
+        "role": "Alternative Planner",
+        "responsibility": "Secondary plan generation when primary planner unavailable"
+      },
+      "output": "AGENTS.md update + detailed implementation plan (PLAN.md)"
+    },
+    "5": {
+      "name": "Execution",
+      "description": "Implementation, testing, documentation, and security review",
+      "primary_modules": [
+        {
+          "module": "Llama 3.3 70B Instruct (free)",
+          "role": "Senior Code Builder",
+          "responsibility": "Production code implementation, unit tests, feature building, refactoring"
+        },
+        {
+          "module": "DeepSeek Chat",
+          "role": "Fast Prototyping",
+          "responsibility": "Boilerplate generation, scaffolding, quick scripts"
+        },
+        {
+          "module": "Nemotron 3 Super Free",
+          "role": "Security & Bug Auditor",
+          "responsibility": "Final security review, CVE scanning, vulnerability audit — has veto over Senior Code Builder"
+        },
+        {
+          "module": "Elephant (free)",
+          "role": "Documentation Expert",
+          "responsibility": "README generation, inline docs, API reference, AGENTS.md updates"
+        }
+      ],
+      "specialist_modules": [
+        {
+          "module": "GLM 4.5 Air (free)",
+          "role": "Creative Feature Designer",
+          "responsibility": "UI/UX logic, creative feature design, user experience optimization"
+        },
+        {
+          "module": "Gemma 3 27B (free)",
+          "role": "Prompt Engineer",
+          "responsibility": "Prompt refinement during implementation if agents need instruction tuning"
+        },
+        {
+          "module": "Gemma 4 31B (free)",
+          "role": "Context Integrator",
+          "responsibility": "Large diff merging, cross-file change coordination"
+        }
+      ],
+      "fallback_module": {
+        "module": "LFM2.5-1.2B-Thinking (free)",
+        "role": "Micro-Logic Verifier",
+        "responsibility": "Quick sanity checks on generated code during implementation"
+      },
+      "output": "Implemented features, tests, documentation, security-cleaned codebase"
+    }
+  },
+  "conflict_resolution": {
+    "security_veto": {
+      "description": "When a task requires both security and coding, the Security & Bug Auditor has the final veto over the Senior Code Builder.",
+      "trigger": "Nemotron 3 Super Free flags vulnerability in Llama 3.3 70B Instruct output",
+      "action": "Senior Code Builder output must be revised until Security & Bug Auditor approves"
+    },
+    "pre_dispatch_consult": {
+      "description": "Strategic Orchestrator must consult Logic & Math Architect before dispatching complex tasks to Senior Code Builder.",
+      "trigger": "Task complexity > threshold (tokenEstimate * 0.4 + codeIndicators * 0.3 + nestedDepth * 0.3 > 50)",
+      "action": "Route through DeepSeek Reasoner for architecture validation before Llama 3.3 70B Instruct execution"
+    },
+    "skill_infusion": {
+      "description": "Legacy Code Analyst must provide vectorized skills to Strategic Orchestrator during planning phase.",
+      "trigger": "Phase 4 (Planning) start",
+      "action": "Big Pickle output feeds into MiniMax M2.5 plan generation"
+    }
+  },
+  "fallback_chain": {
+    "primary": "MiniMax M2.5 (free)",
+    "secondary": "MiniMax M2.5 Free",
+    "tertiary": "DeepSeek Reasoner",
+    "emergency": "DeepSeek Chat"
+  }
+}

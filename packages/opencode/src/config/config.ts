@@ -989,6 +989,13 @@ export namespace Config {
         .catchall(Agent)
         .optional()
         .describe("Agent configuration, see https://opencode.ai/docs/agents"),
+      router: z
+        .object({
+          enabled: z.boolean().default(true).describe("Enable intelligent model routing via the router agent"),
+          model: z.string().default("google/gemma-3-12b-it").describe("Model to use for the router agent"),
+        })
+        .optional()
+        .describe("Intelligent model router configuration"),
       provider: z
         .record(z.string(), Provider)
         .optional()

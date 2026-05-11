@@ -1,5 +1,6 @@
 import type { TuiPlugin, TuiPluginApi, TuiPluginModule } from "@opencode-ai/plugin/tui"
 import { createMemo, Show } from "solid-js"
+
 import { Global } from "@/global"
 
 const id = "internal:sidebar-footer"
@@ -69,6 +70,18 @@ function View(props: { api: TuiPluginApi }) {
           <b>Code</b>
         </span>{" "}
         <span>{props.api.app.version}</span>
+        <Show when={(props.api.kv.get("security.mode", "escalation") as string).toLowerCase() === "switching"}>
+          {" "}
+          <span style={{ fg: theme().primary }}>Switching</span>
+        </Show>
+        <Show when={props.api.kv.get("orch.active", false) as boolean}>
+          {" "}
+          <span style={{ fg: theme().primary }}>
+            {(props.api.kv.get("orch.mode", "plan") as string) === "build"
+              ? "build"
+              : `Plan:P${props.api.kv.get("orch.phase", "1") as string}`}
+          </span>
+        </Show>
       </text>
     </box>
   )

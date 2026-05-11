@@ -33,6 +33,7 @@ import { DialogMcp } from "@tui/component/dialog-mcp"
 import { DialogStatus } from "@tui/component/dialog-status"
 import { DialogThemeList } from "@tui/component/dialog-theme-list"
 import { DialogHelp } from "./ui/dialog-help"
+import { DialogSwitchingMode } from "./ui/dialog-switching-mode"
 import { CommandProvider, useCommandDialog } from "@tui/component/dialog-command"
 import { DialogAgent } from "@tui/component/dialog-agent"
 import { DialogSessionList } from "@tui/component/dialog-session-list"
@@ -450,6 +451,94 @@ function App(props: { onSnapshot?: () => Promise<string[]> }) {
 
   const connected = useConnected()
   command.register(() => [
+    {
+      title: "Security mode",
+      value: "security.mode",
+      category: "Agent",
+      suggested: true,
+      slash: {
+        name: "switching_mode",
+        aliases: ["security-mode", "security-mode"],
+      },
+      onSelect: () => {
+        dialog.replace(() => <DialogSwitchingMode />)
+      },
+    },
+    {
+      title: "Security review",
+      value: "security.review",
+      category: "Agent",
+      suggested: false,
+      slash: {
+        name: "security_review",
+        aliases: ["review-security", "vuln-scan"],
+      },
+      onSelect: () => {
+        dialog.replace(() => <DialogSwitchingMode />)
+      },
+    },
+    {
+      title: "Correction memory",
+      value: "security.correction-memory",
+      category: "Agent",
+      suggested: false,
+      slash: {
+        name: "correction_memory",
+        aliases: ["fix-memory", "corrections"],
+      },
+      onSelect: () => {
+        dialog.replace(() => <DialogSwitchingMode />)
+      },
+    },
+    {
+      title: "Orchestrator — activate 5-phase pipeline",
+      value: "orch.activate",
+      category: "Agent",
+      suggested: false,
+      slash: {
+        name: "orchestrate",
+        aliases: ["pipeline", "plan-build"],
+      },
+      onSelect: (dialog) => {
+        kv.set("orch.active", true)
+        kv.set("orch.phase", "1")
+        kv.set("orch.status", { "1": "active" })
+        kv.set("orch.mode", "plan")
+        dialog.clear()
+      },
+    },
+    {
+      title: "Orchestrator — reset state",
+      value: "orch.reset",
+      category: "Agent",
+      suggested: false,
+      slash: {
+        name: "orchestrator-reset",
+        aliases: ["pipeline-reset"],
+      },
+      onSelect: (dialog) => {
+        kv.set("orch.active", false)
+        kv.set("orch.phase", "1")
+        kv.set("orch.status", JSON.stringify({}))
+        kv.set("orch.mode", "plan")
+        dialog.clear()
+      },
+    },
+    {
+      title: "Orchestrator — switch to build mode",
+      value: "orch.build",
+      category: "Agent",
+      suggested: false,
+      slash: {
+        name: "switch-to-build",
+        aliases: ["build-mode", "execute-plan"],
+      },
+      onSelect: (dialog) => {
+        kv.set("orch.mode", "build")
+        kv.set("orch.phase", "complete")
+        dialog.clear()
+      },
+    },
     {
       title: "Switch session",
       value: "session.list",

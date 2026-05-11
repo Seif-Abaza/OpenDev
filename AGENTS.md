@@ -4,7 +4,7 @@
 - Default branch is `dev`; local `main` may not exist, use `origin/dev` for diffs
 - Package manager: `bun` (not npm/pnpm/yarn)
 - `package.json` `type: "module"` — all code is ESM
-
+- After Unit test upgrade from packages/opencode to ../OpenDev , in ../OpenDev is only for final version 
 ## Commands
 
 ```bash
@@ -215,3 +215,86 @@ Follow the existing style in `packages/opencode/AGENTS.md` and `CONTRIBUTING.md`
 - `opencode.yml` runs `/oc` or `/opencode` commands in PR/issue comments
 - `test.yml` runs unit + e2e on dev and PRs
 - Windows CI disables filewatcher via `OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER`
+
+## Orchestrator Pipeline Agents
+
+The orchestrator pipeline manages a deterministic 5‑phase workflow. Each phase dispatches a specialized subagent through the `task` tool. State is persisted to `.opencode/kv.json` via the `orchestrator_state` tool.
+
+### Agent Roles
+
+| Agent                 | Phase | Purpose                                                                                                    | Tools                                                                 |
+| --------------------- | ----- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| **Orchestrator-Main** | 0‑5   | Pipeline manager — dispatches phases in order, evaluates feasibility, triggers mode_swap                   | `task`, `orchestrator_state`, `mode_swap`, `tool_check`, `question`   |
+| **Router**            | 0     | Intelligent model routing — classifies task intent, maps to optimal module/role from routing table         | `read`, `grep`, `glob`                                                |
+| **Analyzer**          | 1     | Situational analysis — deep-scans user request + project state, produces structured "State of Play" report | `read`, `grep`, `glob`, `bash`, `webfetch`, `websearch`, `codesearch` |
+| **Skill-Librarian**   | 2     | Skill discovery — queries available skills, selects relevant ones for the implementation phase             | `read`, `grep`, `glob`, `skill`                                       |
+| **System-Env**        | 3     | Tool readiness — cross-references required toolset against host machine installations                      | `read`, `grep`, `glob`, `bash`                                        |
+| **Architect**         | 4     | Strategic planning — updates AGENTS.md, writes Next-Stage-Prompt / implementation plan                     | `read`, `grep`, `glob`, `bash`, `write`, `edit`                       |
+| **Build Agent**       | 5     | Execution — implements the plan after mode_swap transitions from PLAN to BUILD mode                        | Full toolset per configured permissions                               |
+
+### Module-to-Role Mapping
+
+Each phase is backed by specific AI modules with assigned roles. See `packages/opencode/system_flow.json` for the complete lifecycle mapping.
+
+| Category                  | Assigned Role             | Module Name                   | Primary Responsibility                                 |
+| ------------------------- | ------------------------- | ----------------------------- | ------------------------------------------------------ |
+| logic_architect           | Logic & Math Architect    | DeepSeek Reasoner             | Complex reasoning, algorithms, system architecture     |
+| strategic_orchestrator    | Strategic Orchestrator    | MiniMax M2.5 (free)           | Task planning, multi-agent coordination                |
+| alternative_planner       | Alternative Planner       | MiniMax M2.5 Free             | Secondary planning, fallback orchestration             |
+| senior_code_builder       | Senior Code Builder       | Llama 3.3 70B Instruct (free) | Production code, unit tests, feature implementation    |
+| micro_logic_verifier      | Micro-Logic Verifier      | LFM2.5-1.2B-Thinking (free)   | Fast logic checks, command explanations                |
+| prompt_engineer           | Prompt Engineer           | Gemma 3 27B (free)            | Prompt optimization, instruction clarity               |
+| context_integrator        | Context Integrator        | Gemma 4 31B (free)            | Large context merging, project-wide awareness          |
+| creative_feature_designer | Creative Feature Designer | GLM 4.5 Air (free)            | UI/UX logic design, creative feature innovation        |
+| documentation_expert      | Documentation Expert      | Elephant (free)               | READMEs, technical docs, AGENTS.md                     |
+| legacy_code_analyst       | Legacy Code Analyst       | Big Pickle                    | Skill extraction, repo summarization, code archaeology |
+| fast_prototyping          | Fast Prototyping          | DeepSeek Chat                 | General queries, rapid boilerplate, scaffolding        |
+| security_auditor          | Security & Bug Auditor    | Nemotron 3 Super Free         | CVE scanning, security auditing, threat analysis       |
+
+### Workflow Logic
+
+The modules interact according to these rules:
+
+1. **Pre-Dispatch Consult**: The Strategic Orchestrator (MiniMax M2.5) must consult the Logic & Math Architect (DeepSeek Reasoner) before dispatching complex tasks to the Senior Code Builder.
+2. **Security Veto**: If a task requires both security and coding, the Security & Bug Auditor (Nemotron 3 Super Free) has the final veto over the Senior Code Builder (Llama 3.3 70B Instruct).
+3. **Skill Infusion**: The Legacy Code Analyst (Big Pickle) must provide vectorized skills to the Strategic Orchestrator during the planning phase.
+4. **Fallback Chain**: If the primary module is unavailable: MiniMax M2.5 (free) → MiniMax M2.5 Free → DeepSeek Reasoner → DeepSeek Chat.
+
+### State Model
+
+Defined in `src/orchestrator/types.ts`:
+
+- `Phase`: `"1"` | `"2"` | `"3"` | `"4"` | `"5"` | `"complete"`
+- `PhaseStatus`: `"pending"` | `"active"` | `"completed"` | `"failed"`
+- `OrchestratorMode`: `"plan"` | `"build"`
+- `OrchestratorState`: `{ phase, statuses, mode, active, stateReport?, planPath? }`
+
+State is loaded/stored via `src/orchestrator/index.ts` using the `.opencode/kv.json` file. The `orchestrator_state` tool provides `report`, `update_phase`, `update_report`, `set_active`, `reset`, `set_plan_path`, and `set_mode` actions.
+
+### Pipeline Flow
+
+1. **Phase 0 (Router)**: Classifies the user request → records routing decision.
+2. **Phase 1 (Analyzer)**: Produces "State of Play" report → recorded in kv.
+3. **Phase 2 (Skill-Librarian)**: Discovers relevant skills → selects subset for next phase.
+4. **Phase 3 (System-Env)**: Verifies tool availability → reports findings.
+5. **Phase 4 (Architect)**: Updates AGENTS.md + writes implementation plan → plan path recorded.
+6. **Phase 5 (Orchestrator-Main)**: Reviews plan with user → `mode_swap` transitions to BUILD mode.
+
+### Related Files
+
+| File                                      | Purpose                                                      |
+| ----------------------------------------- | ------------------------------------------------------------ |
+| `src/orchestrator/types.ts`               | Phase/state type definitions                                 |
+| `src/orchestrator/index.ts`               | State persistence (load/persist/transition)                  |
+| `src/tool/orch_state.ts`                  | `orchestrator_state` tool for pipeline tracking              |
+| `src/tool/mode_swap.ts`                   | `mode_swap` tool for PLAN→BUILD transition                   |
+| `src/tool/tool_check.ts`                  | `tool_check` tool for host verification                      |
+| `src/tool/mode-swap.txt`                  | mode_swap tool description                                   |
+| `src/agent/prompt/orchestrator.txt`       | Orchestrator-Main system prompt                              |
+| `src/agent/prompt/router.txt`             | Phase 0 router system prompt                                 |
+| `src/agent/prompt/analyzer.txt`           | Phase 1 analyzer system prompt                               |
+| `src/agent/prompt/skill-librarian.txt`    | Phase 2 skill librarian system prompt                        |
+| `src/agent/prompt/system-environment.txt` | Phase 3 system-env system prompt                             |
+| `src/agent/prompt/architect-planner.txt`  | Phase 4 architect system prompt                              |
+| `src/agent/agent.ts`                      | Agent registry (all agents registered here with permissions) |
+| `src/tool/registry.ts`                    | Tool registry (orchestrator tools wired in)                  |

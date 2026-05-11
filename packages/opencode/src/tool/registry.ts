@@ -13,6 +13,10 @@ import { WriteTool } from "./write"
 import { InvalidTool } from "./invalid"
 import { SkillTool } from "./skill"
 import { MemorySearchTool } from "./memory_search"
+import { SecurityReviewTool } from "./security_review"
+import { OrchestratorStateTool } from "./orch_state"
+import { ModeSwapTool } from "./mode_swap"
+import { ToolCheckTool } from "./tool_check"
 import { Tool } from "./tool"
 import { Config } from "../config/config"
 import { type ToolContext as PluginToolContext, type ToolDefinition } from "@opencode-ai/plugin"
@@ -126,6 +130,10 @@ export namespace ToolRegistry {
       const patchtool = yield* ApplyPatchTool
       const skilltool = yield* SkillTool
       const memorySearch = yield* MemorySearchTool
+      const securityReview = yield* SecurityReviewTool
+      const orchState = yield* OrchestratorStateTool
+      const modeSwap = yield* ModeSwapTool
+      const toolCheck = yield* ToolCheckTool
 
       const state = yield* InstanceState.make<State>(
         Effect.fn("ToolRegistry.state")(function* (ctx) {
@@ -204,6 +212,10 @@ export namespace ToolRegistry {
             lsp: Tool.init(lsptool),
             plan: Tool.init(plan),
             memorySearch: Tool.init(memorySearch),
+            securityReview: Tool.init(securityReview),
+            orchState: Tool.init(orchState),
+            modeSwap: Tool.init(modeSwap),
+            toolCheck: Tool.init(toolCheck),
           })
 
           return {
@@ -223,7 +235,10 @@ export namespace ToolRegistry {
               tool.search,
               tool.code,
               tool.skill,
-              ...(Flag.OPENCODE_EXPERIMENTAL_SELF_CORRECTION ? [tool.memorySearch] : []),
+              ...(Flag.OPENCODE_EXPERIMENTAL_SELF_CORRECTION ? [tool.memorySearch, tool.securityReview] : []),
+              tool.orchState,
+              tool.modeSwap,
+              tool.toolCheck,
               tool.patch,
               ...(Flag.OPENCODE_EXPERIMENTAL_LSP_TOOL ? [tool.lsp] : []),
               ...(Flag.OPENCODE_EXPERIMENTAL_PLAN_MODE && Flag.OPENCODE_CLIENT === "cli" ? [tool.plan] : []),
@@ -348,7 +363,7 @@ export namespace ToolRegistry {
       Layer.provide(CrossSpawnSpawner.defaultLayer),
       Layer.provide(Ripgrep.defaultLayer),
       Layer.provide(Truncate.defaultLayer),
-      Layer.provide(CorrectionMemory.defaultLayer),
+      Layer.provide(CorrectionMemory.layer),
     ),
   )
 

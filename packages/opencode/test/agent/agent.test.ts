@@ -715,3 +715,16 @@ test("defaultAgent throws when all primary agents are disabled", async () => {
     },
   })
 })
+
+test("router agent exists with updated description referencing routing table", async () => {
+  await using tmp = await tmpdir()
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      const router = await Agent.get("router")
+      expect(router).toBeDefined()
+      expect(router?.description).toContain("module/role")
+      expect(router?.mode).toBe("subagent")
+    },
+  })
+})
