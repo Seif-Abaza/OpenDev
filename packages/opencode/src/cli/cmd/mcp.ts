@@ -117,10 +117,21 @@ export const McpListCommand = cmd({
             statusIcon = "✗"
             statusText = "needs client registration"
             hint = "\n    " + status.error
-          } else {
+          } else if (status.status === "failed") {
             statusIcon = "✗"
             statusText = "failed"
-            hint = "\n    " + status.error
+            const errMsg = (status as any).error || "unknown error"
+            hint = "\n    " + errMsg
+            // Add diagnostics/suggestions if available
+            const diagnostics = (status as any).diagnostics
+            if (diagnostics?.suggestions) {
+              for (const s of diagnostics.suggestions) {
+                hint += "\n      \u2022 " + s
+              }
+            }
+          } else {
+            statusIcon = "?"
+            statusText = "unknown status"
           }
 
           const typeHint = serverConfig.type === "remote" ? serverConfig.url : serverConfig.command.join(" ")

@@ -214,7 +214,8 @@ export namespace SessionProcessor {
         const handleEvent = Effect.fn("SessionProcessor.handleEvent")(function* (value: StreamEvent) {
           switch (value.type) {
             case "start":
-              yield* status.set(ctx.sessionID, { type: "busy" })
+              // Status already set by runLoop with phase/step/totalSteps info.
+              // Don't overwrite it here — that would lose progress display data.
               return
 
             case "reasoning-start":
@@ -298,6 +299,7 @@ export namespace SessionProcessor {
                   ? { ...value.providerMetadata, providerExecuted: true }
                   : value.providerMetadata,
               }))
+              yield* status.set(ctx.sessionID, { type: "busy", phase: "tool", toolName: value.toolName })
 
               const parts = MessageV2.parts(ctx.assistantMessage.id)
               const recentParts = parts.slice(-DOOM_LOOP_THRESHOLD)

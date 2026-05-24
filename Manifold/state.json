@@ -1,0 +1,11 @@
+{
+  "current_task": null,
+  "state": "idle",
+  "loop_count": 0,
+  "clerk_retry_count": 0,
+  "scoped_prompt": null,
+  "senior_output": null,
+  "junior_response": null,
+  "debug_suggestion": null,
+  "loop_history": []
+}

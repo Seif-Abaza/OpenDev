@@ -1159,6 +1159,24 @@ export function Prompt(props: PromptProps) {
                     <spinner color={spinnerDef().color} frames={spinnerDef().frames} interval={40} />
                   </Show>
                 </box>
+                {(() => {
+                  const s = status() as {
+                    type: "busy"
+                    phase?: string
+                    step?: number
+                    totalSteps?: number
+                    toolName?: string
+                  }
+                  if (s.type !== "busy") return <></>
+                  return (
+                    <text fg={theme.textMuted}>
+                      {s.phase ? s.phase.replace("llm", "llm call") : ""}
+                      {s.step != null ? ` step ${s.step}` : ""}
+                      {s.step != null && s.totalSteps != null && s.totalSteps !== Infinity ? `/${s.totalSteps}` : ""}
+                      {s.toolName ? ` · ${s.toolName}` : ""}
+                    </text>
+                  )
+                })()}
                 <box flexDirection="row" gap={1} flexShrink={0}>
                   {(() => {
                     const retry = createMemo(() => {

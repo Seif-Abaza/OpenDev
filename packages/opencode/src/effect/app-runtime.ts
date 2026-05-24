@@ -45,6 +45,8 @@ import { Sandbox } from "@/opendev/sandbox"
 import { MCPReadiness } from "@/opendev/mcp-readiness"
 import { CVEWorker } from "@/opendev/cve/worker"
 import { OpenDevConfig } from "@/opendev/config"
+import { PoWEngine } from "@/opendev/security/pow-engine"
+import { CVELearning } from "@/opendev/security/cve-learning"
 import { Project } from "@/project/project"
 import { Vcs } from "@/project/vcs"
 import { Worktree } from "@/worktree"
@@ -107,4 +109,9 @@ export const AppLayer = Layer.mergeAll(
   OpenDevConfig.defaultLayer,
 )
 
-export const AppRuntime = ManagedRuntime.make(AppLayer, { memoMap })
+const AppLayerResolved = AppLayer.pipe(
+  Layer.provide(PoWEngine.defaultLayer),
+  Layer.provide(CVELearning.defaultLayer),
+)
+
+export const AppRuntime = ManagedRuntime.make(AppLayerResolved, { memoMap })

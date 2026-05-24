@@ -19,6 +19,10 @@ export namespace SessionStatus {
       }),
       z.object({
         type: z.literal("busy"),
+        phase: z.enum(["loading", "preparing", "llm", "tool", "compacting"]).optional(),
+        step: z.number().optional(),
+        totalSteps: z.number().optional(),
+        toolName: z.string().optional(),
       }),
     ])
     .meta({

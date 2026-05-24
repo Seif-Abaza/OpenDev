@@ -59,7 +59,7 @@ export namespace SessionRunState {
             data.runners.delete(sessionID)
             yield* status.set(sessionID, { type: "idle" })
           }),
-          onBusy: status.set(sessionID, { type: "busy" }),
+          onBusy: status.set(sessionID, { type: "busy", phase: "loading" }),
           onInterrupt,
           busy: () => {
             throw new Session.BusyError(sessionID)

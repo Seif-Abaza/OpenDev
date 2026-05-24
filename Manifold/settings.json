@@ -1,0 +1,13 @@
+{
+  "maxLoops": 3,
+  "maxRetries": 1,
+  "maxResults": 10,
+  "recentTaskCount": 3,
+  "clerkRetryEnabled": true,
+  "timeout": 600,
+  "testCommand": null,
+  "updateCachePaths": [
+    "~/.cache/opencode/packages/opencode-manifold@latest",
+    "~/node_modules/opencode-manifold"
+  ]
+}

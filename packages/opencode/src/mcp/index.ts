@@ -20,6 +20,7 @@ import { AppFileSystem } from "@/filesystem"
 import { McpOAuthProvider } from "./oauth-provider"
 import { McpOAuthCallback } from "./oauth-callback"
 import { McpAuth } from "./auth"
+import { McpErrorHandling } from "./error-handling"
 import { BusEvent } from "../bus/bus-event"
 import { Bus } from "@/bus"
 import { TuiEvent } from "@/cli/cmd/tui/event"
@@ -36,6 +37,76 @@ export namespace MCP {
   const DEFAULT_TIMEOUT = 30_000
   const TOOL_CACHE_TTL = 60_000
   const toolCache = new Map<string, { tools: MCPToolDef[]; expiry: number }>()
+  
+  // Health monitoring for MCP connections
+  const healthCheckers = new Map<string, { 
+    interval: ReturnType<typeof setInterval>; 
+    lastPing: number;
+    consecutiveFailures: number;
+    maxRetries: number;
+  }>()
+  
+  const HEALTH_CHECK_INTERVAL = 30_000 // Check every 30 seconds
+  const MAX_CONSECUTIVE_FAILURES = 3 // Max failures before marking as dead
+  const PING_TIMEOUT = 5_000 // Ping timeout in ms
+  
+  function startHealthMonitor(
+    key: string,
+    client: MCPClient,
+    onConnectionLost?: (key: string, error: string) => void,
+  ): void {
+    if (healthCheckers.has(key)) return
+    
+    const monitor = {
+      interval: setInterval(() => {
+        Effect.runPromise(
+          Effect.tryPromise({
+            try: () => withTimeout(client.ping(), PING_TIMEOUT),
+            catch: (error) => {
+              const lastError = error instanceof Error ? error : new Error(String(error))
+              monitor.consecutiveFailures++
+              
+              if (monitor.consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+                log.error("MCP health check failed - server marked as dead", {
+                  key,
+                  consecutiveFailures: monitor.consecutiveFailures,
+                  error: lastError.message,
+                })
+                
+                // Notify via callback if provided
+                if (onConnectionLost) {
+                  onConnectionLost(key, lastError.message)
+                }
+                
+                clearInterval(monitor.interval)
+                healthCheckers.delete(key)
+              } else {
+                log.warn("MCP health check failed", {
+                  key,
+                  attempt: monitor.consecutiveFailures,
+                  maxRetries: MAX_CONSECUTIVE_FAILURES,
+                  error: lastError.message,
+                })
+              }
+            },
+          })
+        )
+      }, HEALTH_CHECK_INTERVAL),
+      lastPing: Date.now(),
+      consecutiveFailures: 0,
+      maxRetries: MAX_CONSECUTIVE_FAILURES,
+    }
+    
+    healthCheckers.set(key, monitor)
+  }
+  
+  function stopHealthMonitor(key: string): void {
+    const existing = healthCheckers.get(key)
+    if (existing) {
+      clearInterval(existing.interval)
+      healthCheckers.delete(key)
+    }
+  }
 
   function getCachedTools(key: string) {
     const cached = toolCache.get(key)
@@ -108,6 +179,13 @@ export namespace MCP {
         .object({
           status: z.literal("failed"),
           error: z.string(),
+          diagnostics: z
+            .object({
+              category: z.string(),
+              suggestions: z.array(z.string()),
+              serverError: z.string(),
+            })
+            .optional(),
         })
         .meta({
           ref: "MCPStatusFailed",
@@ -380,18 +458,47 @@ function defs(key: string, client: MCPClient, timeout?: number) {
                 }
               }
 
-              log.debug("transport connection failed", {
-                key,
+              // Use enhanced error handling with diagnostics
+              McpErrorHandling.logConnectionError(key, lastError, {
                 transport: name,
                 url: mcp.url,
-                error: lastError.message,
               })
-              lastStatus = { status: "failed" as const, error: lastError.message }
+              
+              const enhancedError = McpErrorHandling.formatConnectionError(lastError)
+              lastStatus = { status: "failed" as const, error: enhancedError }
+              
+              // Publish toast notification for connection errors
+              if (McpErrorHandling.isConnectionError(lastError)) {
+                return bus
+                  .publish(TuiEvent.ToastShow, {
+                    title: "MCP Connection Error",
+                    message: `Server "${key}": ${enhancedError}`,
+                    variant: "error",
+                    duration: 10000,
+                  })
+                  .pipe(Effect.ignore, Effect.as(undefined))
+              }
+              
               return Effect.succeed(undefined)
             }),
           )
           if (result) {
             log.info("connected", { key, transport: result.transportName })
+            // Start health monitoring for this connection
+            if (result.client) {
+              startHealthMonitor(key, result.client as MCPClient, (serverKey, error) => {
+                Effect.runPromise(
+                  bus
+                    .publish(TuiEvent.ToastShow, {
+                      title: "MCP Connection Lost",
+                      message: `Server "${serverKey}" has been disconnected. Error: ${error}`,
+                      variant: "error",
+                      duration: 0,
+                    })
+                    .pipe(Effect.ignore),
+                )
+              })
+            }
             return { client: result.client as MCPClient | undefined, status: { status: "connected" } as Status }
           }
           // If this was an auth error, stop trying other transports
@@ -429,9 +536,29 @@ function defs(key: string, client: MCPClient, timeout?: number) {
             status: { status: "connected" },
           })),
           Effect.catch((error): Effect.Effect<{ client: MCPClient | undefined; status: Status }> => {
-            const msg = error instanceof Error ? error.message : String(error)
-            log.error("local mcp startup failed", { key, command: mcp.command, cwd, error: msg })
-            return Effect.succeed({ client: undefined, status: { status: "failed", error: msg } })
+            const lastError = error instanceof Error ? error : new Error(String(error))
+            const errResponse = McpErrorHandling.createErrorResponse(lastError)
+            log.error("local mcp startup failed", {
+              key,
+              command: mcp.command,
+              cwd,
+              error: lastError.message,
+              category: errResponse.diagnostics?.category,
+            })
+            
+            // Capture stderr for diagnostic purposes
+            const stderrData = transport.stderr ? "(check stderr above)" : "no stderr available"
+            log.debug("local mcp transport details", {
+              key,
+              command: mcp.command.join(" "),
+              cwd,
+              stderr: stderrData,
+            })
+            
+            return Effect.succeed({
+              client: undefined,
+              status: errResponse as unknown as Status,
+            })
           }),
         )
       })
@@ -575,6 +702,8 @@ function defs(key: string, client: MCPClient, timeout?: number) {
         const client = s.clients[name]
         delete s.defs[name]
         if (!client) return Effect.void
+        // Stop health monitoring before closing
+        stopHealthMonitor(name)
         return Effect.tryPromise(() => client.close()).pipe(Effect.ignore)
       }
 

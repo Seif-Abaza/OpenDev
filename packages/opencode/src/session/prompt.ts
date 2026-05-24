@@ -9,7 +9,7 @@ import { Session } from "."
 import { Agent } from "../agent/agent"
 import { Provider } from "../provider/provider"
 import { ModelID, ProviderID } from "../provider/schema"
-import { type Tool as AITool, tool, jsonSchema, type ToolExecutionOptions, asSchema } from "ai"
+import { type Tool as AITool, tool, jsonSchema, type ToolExecutionOptions, asSchema, type ModelMessage } from "ai"
 import { SessionCompaction } from "./compaction"
 import { Bus } from "../bus"
 import { ProviderTransform } from "../provider/transform"
@@ -102,6 +102,20 @@ export namespace SessionPrompt {
       const revert = yield* SessionRevert.Service
       const sys = yield* SystemPrompt.Service
       const llm = yield* LLM.Service
+
+      // Cache for resolveTools — tool definitions don't change between loop iterations.
+      // Key: `${providerID}/${modelID}/${agentName}`
+      const _resolveToolsCache = new Map<
+        string,
+        Array<{
+          id: string
+          description: string
+          parameters: z.ZodTypeAny
+          schema: any
+          execute: (args: any, ctx: Tool.Context) => Effect.Effect<any>
+          formatValidationError?: any
+        }>
+      >()
 
       const run = {
         promise: <A, E>(effect: Effect.Effect<A, E>) =>
@@ -391,38 +405,55 @@ NOTE: At any point in time through this workflow you should feel free to ask the
               .pipe(Effect.orDie),
         })
 
-        for (const item of yield* registry.tools({
-          modelID: ModelID.make(input.model.api.id),
-          providerID: input.model.providerID,
-          agent: input.agent,
-        })) {
-          const schema = ProviderTransform.schema(input.model, z.toJSONSchema(item.parameters))
-          tools[item.id] = tool({
-            id: item.id as any,
+        const cacheKey = `${input.model.providerID}/${input.model.api.id}/${input.agent.name}`
+
+        let cachedDefs = _resolveToolsCache.get(cacheKey)
+        if (!cachedDefs) {
+          const items = yield* registry.tools({
+            modelID: ModelID.make(input.model.api.id),
+            providerID: input.model.providerID,
+            agent: input.agent,
+          })
+          cachedDefs = items.map((item) => ({
+            id: item.id,
             description: item.description,
-            inputSchema: jsonSchema(schema as any),
+            parameters: item.parameters,
+            schema: ProviderTransform.schema(input.model, z.toJSONSchema(item.parameters)),
+            execute: item.execute,
+            formatValidationError: (item as any).formatValidationError,
+          }))
+          _resolveToolsCache.set(cacheKey, cachedDefs)
+        }
+
+        for (const def of cachedDefs) {
+          tools[def.id] = tool({
+            id: def.id as any,
+            description: def.description,
+            inputSchema: jsonSchema(def.schema as any),
             execute(args, options) {
               return run.promise(
                 Effect.gen(function* () {
                   const ctx = context(args, options)
                   yield* plugin.trigger(
                     "tool.execute.before",
-                    { tool: item.id, sessionID: ctx.sessionID, callID: ctx.callID },
+                    { tool: def.id, sessionID: ctx.sessionID, callID: ctx.callID },
                     { args },
                   )
-                  const result = yield* item.execute(args, ctx)
+                  const result = yield* def.execute(args, ctx)
                   const output = {
                     ...result,
-                    attachments: result.attachments?.map((attachment) => ({
-                      ...attachment,
-                      id: PartID.ascending(),
-                      sessionID: ctx.sessionID,
-                      messageID: input.processor.message.id,
-                    })),
+                    attachments: result.attachments?.map(
+                      (attachment: Omit<MessageV2.FilePart, "id" | "sessionID" | "messageID">) => ({
+                        ...attachment,
+                        id: PartID.ascending(),
+                        sessionID: ctx.sessionID,
+                        messageID: input.processor.message.id,
+                      }),
+                    ),
                   }
                   yield* plugin.trigger(
                     "tool.execute.after",
-                    { tool: item.id, sessionID: ctx.sessionID, callID: ctx.callID, args },
+                    { tool: def.id, sessionID: ctx.sessionID, callID: ctx.callID, args },
                     output,
                   )
                   if (options.abortSignal?.aborted) {
@@ -1304,9 +1335,10 @@ NOTE: At any point in time through this workflow you should feel free to ask the
           let structured: unknown | undefined
           let step = 0
           const session = yield* sessions.get(sessionID)
+          let stablePrefixModelMsgs: ModelMessage[] | null = null
 
           while (true) {
-            yield* status.set(sessionID, { type: "busy" })
+            yield* status.set(sessionID, { type: "busy", phase: "loading", step })
             yield* slog.info("loop", { step })
 
             let msgs = yield* MessageV2.filterCompactedEffect(sessionID)
@@ -1375,6 +1407,7 @@ NOTE: At any point in time through this workflow you should feel free to ask the
               if (result === "stop") break
               continue
             }
+            yield* status.set(sessionID, { type: "busy", phase: "compacting", step })
 
             if (
               lastFinished &&
@@ -1394,6 +1427,7 @@ NOTE: At any point in time through this workflow you should feel free to ask the
               throw error
             }
             const maxSteps = agent.steps ?? Infinity
+            yield* status.set(sessionID, { type: "busy", phase: "loading", step, totalSteps: maxSteps })
             const isLastStep = step >= maxSteps
             msgs = yield* insertReminders({ messages: msgs, agent, session })
 
@@ -1432,6 +1466,7 @@ NOTE: At any point in time through this workflow you should feel free to ask the
                 bypassAgentCheck,
                 messages: msgs,
               })
+              yield* status.set(sessionID, { type: "busy", phase: "preparing", step, totalSteps: maxSteps })
 
               if (lastUser.format?.type === "json_schema") {
                 tools["StructuredOutput"] = createStructuredOutputTool({
@@ -1464,15 +1499,48 @@ NOTE: At any point in time through this workflow you should feel free to ask the
 
               yield* plugin.trigger("experimental.chat.messages.transform", {}, { messages: msgs })
 
-              const [skills, env, instructions, modelMsgs] = yield* Effect.all([
+              const [skills, env, instructions] = yield* Effect.all([
                 sys.skills(agent),
                 Effect.sync(() => sys.environment(model)),
                 instruction.system().pipe(Effect.orDie),
-                MessageV2.toModelMessagesEffect(msgs, model),
               ])
+              const modelMsgs = yield* Effect.gen(function* () {
+                if (step === 1 || stablePrefixModelMsgs === null) {
+                  const full = yield* MessageV2.toModelMessagesEffect(msgs, model)
+                  stablePrefixModelMsgs = full
+                  return full
+                }
+                let stableEnd = -1
+                for (let i = msgs.length - 1; i >= 0; i--) {
+                  const m = msgs[i]
+                  if (
+                    m.info.role === "assistant" &&
+                    m.info.finish &&
+                    !["tool-calls", "unknown"].includes(m.info.finish)
+                  ) {
+                    stableEnd = i
+                    break
+                  }
+                }
+                if (stableEnd === -1) {
+                  const full = yield* MessageV2.toModelMessagesEffect(msgs, model)
+                  stablePrefixModelMsgs = full
+                  return full
+                }
+                const unstableMsgs = msgs.slice(stableEnd + 1)
+                if (unstableMsgs.length === 0) {
+                  return stablePrefixModelMsgs
+                }
+                const suffix = yield* MessageV2.toModelMessagesEffect(unstableMsgs, model)
+                const stable = yield* MessageV2.toModelMessagesEffect(msgs.slice(0, stableEnd + 1), model)
+                const result = [...stable, ...suffix]
+                stablePrefixModelMsgs = result
+                return result
+              })
               const system = [...env, ...(skills ? [skills] : []), ...instructions]
               const format = lastUser.format ?? { type: "text" as const }
               if (format.type === "json_schema") system.push(STRUCTURED_OUTPUT_SYSTEM_PROMPT)
+              yield* status.set(sessionID, { type: "busy", phase: "llm", step, totalSteps: maxSteps })
               const result = yield* handle.process({
                 user: lastUser,
                 agent,

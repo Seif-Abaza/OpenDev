@@ -4,6 +4,7 @@
 - Default branch is `dev`; local `main` may not exist, use `origin/dev` for diffs
 - Package manager: `bun` (not npm/pnpm/yarn)
 - `package.json` `type: "module"` — all code is ESM
+- Read everything in docs/*.md
 
 ## Commands
 

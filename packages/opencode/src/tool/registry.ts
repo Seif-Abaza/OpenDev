@@ -292,7 +292,11 @@ export namespace ToolRegistry {
         return ["Available agent types and the tools they have access to:", description].join("\n")
       })
 
+      const toolCache = new Map<string, Tool.Def[]>()
       const tools: Interface["tools"] = Effect.fn("ToolRegistry.tools")(function* (input) {
+        const agentKey = input.agent.name
+        const cached = toolCache.get(agentKey)
+        if (cached) return cached
         const filtered = (yield* all()).filter((tool) => {
           if (tool.id === CodeSearchTool.id || tool.id === WebSearchTool.id) {
             return input.providerID === ProviderID.opencode || Flag.OPENCODE_ENABLE_EXA
@@ -307,10 +311,9 @@ export namespace ToolRegistry {
           return true
         })
 
-        return yield* Effect.forEach(
+        const result = yield* Effect.forEach(
           filtered,
           Effect.fnUntraced(function* (tool: Tool.Def) {
-            using _ = log.time(tool.id)
             const output = {
               description: tool.description,
               parameters: tool.parameters,
@@ -332,6 +335,8 @@ export namespace ToolRegistry {
           }),
           { concurrency: "unbounded" },
         )
+        toolCache.set(agentKey, result)
+        return result
       })
 
       const named: Interface["named"] = Effect.fn("ToolRegistry.named")(function* () {

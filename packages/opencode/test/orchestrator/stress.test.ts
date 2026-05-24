@@ -193,7 +193,7 @@ describe("edge cases", () => {
 
 describe("Phase zod enums", () => {
   test("all phase strings are valid", () => {
-    const valid = ["1", "2", "3", "4", "5", "complete"]
+    const valid = ["1", "2", "3", "4", "5", "complete"] as const
     for (const v of valid) {
       expect(Phase.parse(v)).toBe(v)
     }
@@ -255,7 +255,7 @@ describe("sequential pipeline stress", () => {
 
     const state = loadState(kv)
     // Last transition was i=99 → (99 % 5) + 1 = 5
-    const lastPhase = String(((100 - 1) % 5) + 1)
+    const lastPhase = String(((100 - 1) % 5) + 1) as Phase
     expect(state.phase).toBe(lastPhase)
     expect(state.statuses[lastPhase]).toBe("active")
   })

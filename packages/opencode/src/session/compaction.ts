@@ -81,6 +81,8 @@ export namespace SessionCompaction {
       const processors = yield* SessionProcessor.Service
       const provider = yield* Provider.Service
 
+      let _compactionModelMsgsCache: { hash: string; msgs: import("ai").ModelMessage[] } | null = null
+
       const isOverflow = Effect.fn("SessionCompaction.isOverflow")(function* (input: {
         tokens: MessageV2.Assistant["tokens"]
         model: Provider.Model
@@ -219,7 +221,13 @@ When constructing the summary, try to stick to this template:
         const prompt = compacting.prompt ?? [defaultPrompt, ...compacting.context].join("\n\n")
         const msgs = structuredClone(messages)
         yield* plugin.trigger("experimental.chat.messages.transform", {}, { messages: msgs })
-        const modelMessages = yield* MessageV2.toModelMessagesEffect(msgs, model, { stripMedia: true })
+        const modelMessages = yield* Effect.gen(function* () {
+          const hash = JSON.stringify(msgs.map((m: any) => [m.info.id, m.parts.length]))
+          if (_compactionModelMsgsCache?.hash === hash) return _compactionModelMsgsCache.msgs
+          const result = yield* MessageV2.toModelMessagesEffect(msgs, model, { stripMedia: true })
+          _compactionModelMsgsCache = { hash, msgs: result }
+          return result
+        })
         const ctx = yield* InstanceState.context
         const msg: MessageV2.Assistant = {
           id: MessageID.ascending(),

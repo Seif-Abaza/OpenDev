@@ -29,6 +29,115 @@ export const McpRoutes = lazy(() =>
         return c.json(await MCP.status())
       },
     )
+    .get(
+      "/status",
+      describeRoute({
+        summary: "Get MCP detailed status with diagnostics",
+        description: "Get detailed status of all MCP servers including error diagnostics and suggestions.",
+        operationId: "mcp.status.detail",
+        responses: {
+          200: {
+            description: "MCP server status with diagnostics",
+            content: {
+              "application/json": {
+                schema: resolver(z.record(z.string(), z.any())),
+              },
+            },
+          },
+        },
+      }),
+      async (c) => {
+        const status = await MCP.status()
+        // Enrich with summary info
+        const entries = Object.entries(status)
+        const connectedCount = entries.filter(([, s]) => s.status === "connected").length
+        const failedCount = entries.filter(([, s]) => s.status === "failed").length
+        const needsAuthCount = entries.filter(([, s]) => s.status === "needs_auth" || s.status === "needs_client_registration").length
+        const disabledCount = entries.filter(([, s]) => s.status === "disabled").length
+
+        return c.json({
+          servers: status,
+          summary: {
+            total: entries.length,
+            connected: connectedCount,
+            failed: failedCount,
+            needsAuth: needsAuthCount,
+            disabled: disabledCount,
+          },
+          connections: {
+            healthy: connectedCount > 0,
+            hasFailures: failedCount > 0,
+            hasAuthRequired: needsAuthCount > 0,
+          },
+        })
+      },
+    )
+    .get(
+      "/status/:name",
+      describeRoute({
+        summary: "Get MCP server status for a specific server",
+        description: "Get detailed status and diagnostics for a specific MCP server.",
+        operationId: "mcp.status.server",
+        responses: {
+          200: {
+            description: "MCP server status with diagnostics",
+            content: {
+              "application/json": {
+                schema: resolver(z.any()),
+              },
+            },
+          },
+          404: {
+            description: "Server not found",
+          },
+        },
+      }),
+      async (c) => {
+        const name = c.req.param("name")
+        const status = await MCP.status()
+        const serverStatus = status[name]
+        
+        if (!serverStatus) {
+          return c.json({ error: `MCP server "${name}" not found` }, 404)
+        }
+
+        // Enrich with additional context
+        const result: Record<string, any> = {
+          name,
+          status: serverStatus,
+          diagnostics: {},
+        }
+
+        if (serverStatus.status === "failed") {
+          const errorDetails = (serverStatus as any).error || "Unknown error"
+          result.diagnostics = {
+            error: errorDetails,
+            suggestions: (serverStatus as any).diagnostics?.suggestions || [
+              "Check MCP server configuration",
+              "Verify the server is running",
+              "Check network connectivity",
+              "Review server logs",
+            ],
+            category: (serverStatus as any).diagnostics?.category || "unknown",
+          }
+          result.healthy = false
+        } else if (serverStatus.status === "connected") {
+          result.healthy = true
+          result.diagnostics = { info: "Server is running and healthy" }
+        } else if (serverStatus.status === "needs_auth") {
+          result.healthy = false
+          result.diagnostics = {
+            action: `Run: opencode mcp auth ${name}`,
+            info: "Server requires OAuth authentication",
+          }
+        } else {
+          result.healthy = serverStatus.status === "disabled" ? null : false
+          result.diagnostics = { info: `Server status: ${serverStatus.status}` }
+        }
+
+        return c.json(result)
+      },
+    )
     .post(
       "/",
       describeRoute({

@@ -97,8 +97,17 @@ export namespace MCPReadiness {
 
             if (failedEntry) {
               failed.push(requirement.name)
-              const errMsg = (failedEntry[1] as { error?: string }).error ?? "unknown error"
-              details[requirement.name] = `failed: ${errMsg}`
+              const status = failedEntry[1] as { error?: string; diagnostics?: { category?: string; suggestions?: string[] } }
+              const errMsg = status.error ?? "unknown error"
+              const diagnostics = status.diagnostics
+              let detail = `failed: ${errMsg}`
+              if (diagnostics?.category) {
+                detail += ` (${diagnostics.category})`
+              }
+              if (diagnostics?.suggestions && diagnostics.suggestions.length > 0) {
+                detail += `. Suggestions: ${diagnostics.suggestions.slice(0, 2).join("; ")}`
+              }
+              details[requirement.name] = detail
             } else {
               missing.push(requirement.name)
               details[requirement.name] = "not found in any connected MCP server"
@@ -113,7 +122,15 @@ export namespace MCPReadiness {
 
         if (requiredMissing) {
           const problemList = [...missing, ...failed].join(", ")
-          log.warn("[MCP_FAILURE] Required MCP tools unavailable", { problemList })
+          // Build diagnostic messages for each failed requirement
+          const failureMessages = failed.map((f) => {
+            const msg = details[f] || f
+            return `  - ${msg}`
+          }).join("\n")
+          log.warn("[MCP_FAILURE] Required MCP tools unavailable", {
+            problemList,
+            details: failureMessages || "none",
+          })
           return {
             ready: false,
             available,
