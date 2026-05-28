@@ -22,7 +22,7 @@ a.out
 target
 .scripts
 .direnv/
-
+tests/
 # Local dev files
 opencode-dev
 UPCOMING_CHANGELOG.md
