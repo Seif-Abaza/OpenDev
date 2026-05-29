@@ -29,10 +29,10 @@ export const getModelProvider = (name?: string): ModelProvider => {
 
   // Use default provider based on flag
   if (useFree()) {
-    return { name: "DeepSeek", isFree: true }
+    return { name: "OpenCode Zen", isFree: true }
   }
 
-  return { name: "OpenAI", isFree: false }
+  return { name: "DeepSeek", isFree: false }
 }
 
 export const getAvailableProviders = (): ModelProvider[] => {

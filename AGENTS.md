@@ -213,13 +213,13 @@ Follow the existing style in `packages/opencode/AGENTS.md` and `CONTRIBUTING.md`
 
 - `publish.yml` handles version bumps and releases
 - `generate.yml` auto-commits generated code on dev pushes
-- `opencode.yml` runs `/oc` or `/opencode` commands in PR/issue comments
+- `opendev.yml` runs `/oc` or `/opendev` commands in PR/issue comments
 - `test.yml` runs unit + e2e on dev and PRs
 - Windows CI disables filewatcher via `OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER`
 
 ## Orchestrator Pipeline Agents
 
-The orchestrator pipeline manages a deterministic 5‑phase workflow. Each phase dispatches a specialized subagent through the `task` tool. State is persisted to `.opencode/kv.json` via the `orchestrator_state` tool.
+The orchestrator pipeline manages a deterministic 5‑phase workflow. Each phase dispatches a specialized subagent through the `task` tool. State is persisted to `.opendev/kv.json` via the `orchestrator_state` tool.
 
 ### Agent Roles
 
@@ -228,8 +228,8 @@ The orchestrator pipeline manages a deterministic 5‑phase workflow. Each phase
 | **Orchestrator-Main** | 0‑5   | Pipeline manager — dispatches phases in order, evaluates feasibility, triggers mode_swap                   | `task`, `orchestrator_state`, `mode_swap`, `tool_check`, `question`   |
 | **Router**            | 0     | Intelligent model routing — classifies task intent, maps to optimal module/role from routing table         | `read`, `grep`, `glob`                                                |
 | **Analyzer**          | 1     | Situational analysis — deep-scans user request + project state, produces structured "State of Play" report | `read`, `grep`, `glob`, `bash`, `webfetch`, `websearch`, `codesearch` |
-| **Skill-Librarian**   | 2     | Skill discovery — queries available skills, selects relevant ones for the implementation phase             | `read`, `grep`, `glob`, `skill`                                       |
-| **System-Env**        | 3     | Tool readiness — cross-references required toolset against host machine installations                      | `read`, `grep`, `glob`, `bash`                                        |
+| **Skill_Librarian**   | 2     | Skill discovery — queries available skills, selects relevant ones for the implementation phase             | `read`, `grep`, `glob`, `skill`                                       |
+| **System_Env**        | 3     | Tool readiness — cross-references required toolset against host machine installations                      | `read`, `grep`, `glob`, `bash`                                        |
 | **Architect**         | 4     | Strategic planning — updates AGENTS.md, writes Next-Stage-Prompt / implementation plan                     | `read`, `grep`, `glob`, `bash`, `write`, `edit`                       |
 | **Build Agent**       | 5     | Execution — implements the plan after mode_swap transitions from PLAN to BUILD mode                        | Full toolset per configured permissions                               |
 
@@ -270,14 +270,14 @@ Defined in `src/orchestrator/types.ts`:
 - `OrchestratorMode`: `"plan"` | `"build"`
 - `OrchestratorState`: `{ phase, statuses, mode, active, stateReport?, planPath? }`
 
-State is loaded/stored via `src/orchestrator/index.ts` using the `.opencode/kv.json` file. The `orchestrator_state` tool provides `report`, `update_phase`, `update_report`, `set_active`, `reset`, `set_plan_path`, and `set_mode` actions.
+State is loaded/stored via `src/orchestrator/index.ts` using the `.opendev/kv.json` file. The `orchestrator_state` tool provides `report`, `update_phase`, `update_report`, `set_active`, `reset`, `set_plan_path`, and `set_mode` actions.
 
 ### Pipeline Flow
 
 1. **Phase 0 (Router)**: Classifies the user request → records routing decision.
 2. **Phase 1 (Analyzer)**: Produces "State of Play" report → recorded in kv.
-3. **Phase 2 (Skill-Librarian)**: Discovers relevant skills → selects subset for next phase.
-4. **Phase 3 (System-Env)**: Verifies tool availability → reports findings.
+3. **Phase 2 (Skill_Librarian)**: Discovers relevant skills → selects subset for next phase.
+4. **Phase 3 (System_Env)**: Verifies tool availability → reports findings.
 5. **Phase 4 (Architect)**: Updates AGENTS.md + writes implementation plan → plan path recorded.
 6. **Phase 5 (Orchestrator-Main)**: Reviews plan with user → `mode_swap` transitions to BUILD mode.
 
@@ -294,8 +294,29 @@ State is loaded/stored via `src/orchestrator/index.ts` using the `.opencode/kv.j
 | `src/agent/prompt/orchestrator.txt`       | Orchestrator-Main system prompt                              |
 | `src/agent/prompt/router.txt`             | Phase 0 router system prompt                                 |
 | `src/agent/prompt/analyzer.txt`           | Phase 1 analyzer system prompt                               |
-| `src/agent/prompt/skill-librarian.txt`    | Phase 2 skill librarian system prompt                        |
-| `src/agent/prompt/system-environment.txt` | Phase 3 system-env system prompt                             |
+| `src/agent/prompt/skill_librarian.txt`    | Phase 2 skill librarian system prompt                        |
+| `src/agent/prompt/system-environment.txt` | Phase 3 system_env system prompt                             |
 | `src/agent/prompt/architect-planner.txt`  | Phase 4 architect system prompt                              |
 | `src/agent/agent.ts`                      | Agent registry (all agents registered here with permissions) |
 | `src/tool/registry.ts`                    | Tool registry (orchestrator tools wired in)                  |
+
+### More Resource Must Read it 
+
+- docs/ai-sdk-updates.md
+- docs/BUILD_INSTALL.md
+- docs/CONTRIBUTING.md
+- docs/dep.md
+- docs/DIGRAM.md
+- docs/PDF_TOOLS.md
+- docs/PLAN.md
+- docs/README.ar.md
+- docs/README.md
+- docs/REPORT.md
+- docs/SECURITY.md
+- docs/session-ses_20c8.md
+- docs/STATS.md
+- docs/UPCOMING_CHANGELOG.md
+- docs/UPDATE.md
+- docs/superpowers/plans/2026-05-04-correction-memory-layer.md
+- docs/superpowers/specs/2026-05-04-self-correction-loop-design.md
+- docs/superpowers/specs/2026-05-10-intelligent-model-router-design.md

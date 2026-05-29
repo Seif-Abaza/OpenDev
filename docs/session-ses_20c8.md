@@ -1270,7 +1270,7 @@ Build successful. Let me finalize:
       "status": "completed"
     },
     {
-      "content": "Create phase system prompts (5 .txt files for analyzer, skill-librarian, system-env, architect, orchestrator)",
+      "content": "Create phase system prompts (5 .txt files for analyzer, skill_librarian, system_env, architect, orchestrator)",
       "priority": "high",
       "status": "completed"
     },
@@ -1327,7 +1327,7 @@ Build successful. Let me finalize:
     "priority": "high"
   },
   {
-    "content": "Create phase system prompts (5 .txt files for analyzer, skill-librarian, system-env, architect, orchestrator)",
+    "content": "Create phase system prompts (5 .txt files for analyzer, skill_librarian, system_env, architect, orchestrator)",
     "status": "completed",
     "priority": "high"
   },
@@ -1389,7 +1389,7 @@ All done. Here's a summary of the implementation:
 | `src/orchestrator/index.ts` | State machine: `loadState`, `persistState`, `transitionPhase`, `setOrchestratorActive/Mode`, `resetOrchestratorState` |
 | `src/agent/prompt/orchestrator.txt` | Meta-orchestrator system prompt (PROMPT_M.md content) |
 | `src/agent/prompt/analyzer.txt` | Phase 1: Situational Analysis & Intent Extraction |
-| `src/agent/prompt/skill-librarian.txt` | Phase 2: Skill Discovery & Augmentation |
+| `src/agent/prompt/skill_librarian.txt` | Phase 2: Skill Discovery & Augmentation |
 | `src/agent/prompt/system-environment.txt` | Phase 3: Tool Readiness Check |
 | `src/agent/prompt/architect-planner.txt` | Phase 4: Strategic Planning & Documentation |
 | `src/tool/orch_state.ts` | `orchestrator_state` tool — report/update pipeline state |
@@ -1404,7 +1404,7 @@ All done. Here's a summary of the implementation:
 
 | File | Changes |
 |------|---------|
-| `src/agent/agent.ts` | Registered 6 new agents: `orchestrator` (primary), `analyzer`, `skill-librarian`, `system-env`, `architect` (subagents) — each with tailored permissions |
+| `src/agent/agent.ts` | Registered 6 new agents: `orchestrator` (primary), `analyzer`, `skill_librarian`, `system_env`, `architect` (subagents) — each with tailored permissions |
 | `src/tool/registry.ts` | Registered 3 new tools: `orchestrator_state`, `mode_swap`, `tool_check` |
 | `src/cli/cmd/tui/app.tsx` | Added 3 command palette entries with slash aliases: `/orchestrate`, `/orchestrator-reset`, `/switch-to-build` |
 | `src/cli/cmd/tui/feature-plugins/home/footer.tsx` | Orchestrator mode indicator: `plan:P1` → `build` |
@@ -1413,8 +1413,8 @@ All done. Here's a summary of the implementation:
 ### How It Works
 1. **Activate**: Ctrl+P → `/orchestrate` (or select orchestrator agent)
 2. **Phase 1**: `analyzer` subagent analyzes intent → produces State of Play report
-3. **Phase 2**: `skill-librarian` subagent discovers relevant skills
-4. **Phase 3**: `system-env` subagent checks host tooling (git, docker, etc.)
+3. **Phase 2**: `skill_librarian` subagent discovers relevant skills
+4. **Phase 3**: `system_env` subagent checks host tooling (git, docker, etc.)
 5. **Phase 4**: `architect` subagent writes plan + updates AGENTS.md
 6. **Phase 5**: Orchestrator calls `mode_swap` → user confirms → switches to `build` agent
 
@@ -2370,8 +2370,8 @@ It finds the first non-subagent, non-hidden agent. The agents are defined in a r
 5. security_expert
 6. orchestrator (NEW)
 7. analyzer (NEW)
-8. skill-librarian (NEW)
-9. system-env (NEW)
+8. skill_librarian (NEW)
+9. system_env (NEW)
 10. architect (NEW)
 11. compaction
 12. title
@@ -3509,7 +3509,7 @@ Actually, wait. I just realized something important. The user's error might not 
 
 > i get error around packages/opencode/src/cli/cmd/tui/worker.ts , TypeError: undefined is not an object (evaluating 'that.build')
 
-The error is "around" worker.ts. The `that.build` suggests code accessing `.build` on undefined. In my agent.ts changes, I added new agents like `skill-librarian`, `system-env`, `architect`, `orchestrator`, `analyzer`. 
+The error is "around" worker.ts. The `that.build` suggests code accessing `.build` on undefined. In my agent.ts changes, I added new agents like `skill_librarian`, `system_env`, `architect`, `orchestrator`, `analyzer`. 
 
 What if the error is in the session code that checks if the current agent is "build"? For example, in the `insertReminders()` function:
 
@@ -3604,7 +3604,7 @@ return pipe(
 
 The `x.name === "build"` accesses `.name` on each agent. If any agent value is undefined, this would fail. But all agents in the record should be defined.
 
-Wait, could there be an issue with the `skill-librarian` agent name? The name has a hyphen: `"skill-librarian"`. Could this cause an issue in the JavaScript object? No, hyphens are fine in object keys.
+Wait, could there be an issue with the `skill_librarian` agent name? The name has a hyphen: `"skill_librarian"`. Could this cause an issue in the JavaScript object? No, hyphens are fine in object keys.
 
 Actually, let me re-think this from scratch. The error `TypeError: undefined is not an object (evaluating 'that.build')` is a runtime error in the compiled bundle. Let me look at the compiled bundle more carefully to find the actual source of the error.
 
@@ -3914,8 +3914,8 @@ Unless...one of my agent definitions references something that doesn't exist yet
 
 1. **orchestrator**: `prompt: PROMPT_ORCHESTRATOR` — this is a text import, should be fine.
 2. **analyzer**: `prompt: PROMPT_ANALYZER` — text import, fine.
-3. **skill-librarian**: `prompt: PROMPT_SKILL_LIBRARIAN` — text import, fine.
-4. **system-env**: `prompt: PROMPT_SYSTEM_ENVIRONMENT` — text import, fine.
+3. **skill_librarian**: `prompt: PROMPT_SKILL_LIBRARIAN` — text import, fine.
+4. **system_env**: `prompt: PROMPT_SYSTEM_ENVIRONMENT` — text import, fine.
 5. **architect**: `prompt: PROMPT_ARCHITECT_PLANNER` — text import, fine BUT:
    - `path.relative(Instance.worktree, ...)` — uses Instance.worktree
 
@@ -4801,7 +4801,7 @@ Untracked files:
 	src/agent/prompt/architect-planner.txt
 	src/agent/prompt/orchestrator.txt
 	src/agent/prompt/security.txt
-	src/agent/prompt/skill-librarian.txt
+	src/agent/prompt/skill_librarian.txt
 	src/agent/prompt/system-environment.txt
 	src/cli/cmd/tui/ui/dialog-switching-mode.tsx
 	src/orchestrator/
@@ -4841,7 +4841,7 @@ I see the full list of changes. Most of these are from my PREVIOUS sessions (sel
 - `src/agent/prompt/analyzer.txt`
 - `src/agent/prompt/architect-planner.txt`
 - `src/agent/prompt/orchestrator.txt`
-- `src/agent/prompt/skill-librarian.txt`
+- `src/agent/prompt/skill_librarian.txt`
 - `src/agent/prompt/system-environment.txt`
 - `src/orchestrator/` (full directory)
 - `src/tool/mode-swap.txt`
@@ -4980,7 +4980,7 @@ Let me re-read the agent.ts changes one more time, very carefully. The key conce
 In the `agent.ts` file, I import 5 new text files:
 ```typescript
 import PROMPT_ANALYZER from "./prompt/analyzer.txt"
-import PROMPT_SKILL_LIBRARIAN from "./prompt/skill-librarian.txt"
+import PROMPT_SKILL_LIBRARIAN from "./prompt/skill_librarian.txt"
 import PROMPT_SYSTEM_ENVIRONMENT from "./prompt/system-environment.txt"
 import PROMPT_ARCHITECT_PLANNER from "./prompt/architect-planner.txt"
 import PROMPT_ORCHESTRATOR from "./prompt/orchestrator.txt"

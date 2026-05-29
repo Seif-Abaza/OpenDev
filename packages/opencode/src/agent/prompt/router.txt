@@ -34,7 +34,7 @@ Your role is to analyze the user's request and determine:
 1. Read the user's message carefully.
 2. If the request asks a single thing, respond with ONE routing block.
 3. If the request has MULTIPLE distinct intents, decompose into separate routing blocks.
-4. Read the file at ~/.local/share/opencode/state/model.json to find the user's favorited models.
+4. Read the file at ~/.local/share/opendev/state/model.json to find the user's favorited models.
    - The `favorite` array in that file contains { providerID, modelID } entries.
    - ONLY recommend modules from this list. If the task doesn't match any favorite, pick the closest match.
    - If the file doesn't exist or favorites is empty, recommend from the table above.

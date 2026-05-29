@@ -170,7 +170,7 @@ Ran 34 tests across 4 files. [~900ms]
 | `src/orchestrator/index.ts` | State machine (load/persist/transition/reset) |
 | `src/agent/prompt/orchestrator.txt` | Meta-orchestrator system prompt |
 | `src/agent/prompt/analyzer.txt` | Phase 1 agent prompt |
-| `src/agent/prompt/skill-librarian.txt` | Phase 2 agent prompt |
+| `src/agent/prompt/skill_librarian.txt` | Phase 2 agent prompt |
 | `src/agent/prompt/system-environment.txt` | Phase 3 agent prompt |
 | `src/agent/prompt/architect-planner.txt` | Phase 4 agent prompt |
 | `src/tool/orch_state.ts` | `orchestrator_state` tool |

@@ -20,7 +20,7 @@ export const PhaseLabel: Record<Phase, string> = {
 
 export const PhaseAgent: Record<Phase, string> = {
   "1": "Analyzer-Agent",
-  "2": "Skill-Librarian",
+  "2": "Skill_Librarian",
   "3": "System-Environment-Agent",
   "4": "Architect-Planner",
   "5": "Orchestrator-Main",

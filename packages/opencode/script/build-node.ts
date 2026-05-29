@@ -55,7 +55,7 @@ await Bun.build({
     OPENCODE_CHANNEL: `'${Script.channel}'`,
   },
   files: {
-    "opencode-web-ui.gen.ts": "",
+    "opendev-web-ui.gen.ts": "",
   },
 })
 

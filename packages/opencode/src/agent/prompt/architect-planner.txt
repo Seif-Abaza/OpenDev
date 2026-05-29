@@ -12,6 +12,6 @@ The Next-Stage-Prompt must include:
 - Testing strategy
 - Rollback considerations
 
-Write the plan to a file in `.opencode/plans/` or `~/.opencode/data/plans/` as a `.md` file.
+Write the plan to a file in `.opendev/plans/` or `~/.opendev/data/plans/` as a `.md` file.
 
 You may use: read, grep, glob, bash (read-only), write (for plan files), edit (for AGENTS.md updates).

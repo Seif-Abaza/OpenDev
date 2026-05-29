@@ -22,8 +22,8 @@
 | Area                  | Files                                                                                             | Purpose                                                                                                                                           |
 | --------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Orchestrator Pipeline | `src/orchestrator/*`, `src/tool/orch_state.ts`, `src/tool/mode_swap.ts`, `src/tool/tool_check.ts` | 5-phase pipeline with state persistence, phase transitions, mode swap                                                                             |
-| Agent Prompts         | 7 new `.txt` files in `src/agent/prompt/`                                                         | System prompts for router, analyzer, skill-librarian, system-env, architect, orchestrator, security                                               |
-| Agent Definitions     | Registered in `src/agent/agent.ts`                                                                | `orchestrator`, `analyzer`, `skill-librarian`, `system-env`, `architect`, `router` agents                                                         |
+| Agent Prompts         | 7 new `.txt` files in `src/agent/prompt/`                                                         | System prompts for router, analyzer, skill_librarian, system_env, architect, orchestrator, security                                               |
+| Agent Definitions     | Registered in `src/agent/agent.ts`                                                                | `orchestrator`, `analyzer`, `skill_librarian`, `system_env`, `architect`, `router` agents                                                         |
 | Tool Wiring           | Updated `src/tool/registry.ts`                                                                    | Orchestrator tools wired in unconditionally; `memorySearch`/`securityReview` under feature flag                                                   |
 | Self-Correction       | `src/correction-memory/*`, `src/tool/security_review.ts`                                          | Security review tool, correction memory store, TUI dialog for mode switching                                                                      |
 | TUI Enhancements      | `dialog-switching-mode.tsx`, updated footer components                                            | Security mode indicator, switching mode dialog                                                                                                    |
@@ -96,14 +96,14 @@ Workspace dependencies installed: **3,172 packages**.
 
 ### Phase B: Agent System Architecture (Priority: High)
 
-**Objective**: Validate that all 7 agents (orchestrator, router, analyzer, skill-librarian, system-env, architect, build) are consistently defined with proper permissions, prompts, and lifecycle.
+**Objective**: Validate that all 7 agents (orchestrator, router, analyzer, skill_librarian, system_env, architect, build) are consistently defined with proper permissions, prompts, and lifecycle.
 
 | Step | File(s)                                | Activity                                                                                                                                                                                                                                                                                                                                                                                             | Skill Applied                            |
 | ---- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | B1   | `src/agent/agent.ts`                   | Full registry audit. Verify each new agent (lines 213-347) has: (a) valid `name`, (b) appropriate `mode` (primary vs subagent), (c) permission rules that match the agent's function, (d) a non-empty `prompt` that imports correctly, (e) no missing `native: true` where required. Check for permission conflicts (e.g., `write: "deny"` overridden by defaults).                                  | architecture-designer                    |
 | B2   | `src/agent/prompt/*.txt` (7 new files) | Semantic review of every system prompt. Check: (1) consistent tone and formatting, (2) correct agent role description, (3) clear behavioral boundaries ("do X, don't do Y"), (4) no contradictory instructions, (5) proper tool descriptions match actual tool IDs. Verify architect-planner prompt allows `write`/`edit` (it needs to update AGENTS.md and write plan files).                       | spec-miner, security-reviewer            |
 | B3   | `src/tool/registry.ts`                 | Verify new tools are wired correctly: `orchState` (line 134), `modeSwap` (line 135), `toolCheck` (line 136). Check they appear in `builtin` array (lines 239-241). Verify they are NOT gated behind feature flags (they should always be available for orchestrator agents). Cross-reference `ToolRegistry.tools()` filter with each agent's permission set.                                         | architecture-designer                    |
-| B4   | Agent permission audit                 | For each agent, compute effective permission set by merging `defaults` + agent-specific + user config. Verify: (a) orchestrator can dispatch `task`, use `orchestrator_state`, `mode_swap`, `tool_check`; (b) build agent gets full tool access; (c) architect agent can `write` and `edit`; (d) read-only agents (router, analyzer, skill-librarian) have `bash`/`webfetch` access correctly gated. | security-reviewer, architecture-designer |
+| B4   | Agent permission audit                 | For each agent, compute effective permission set by merging `defaults` + agent-specific + user config. Verify: (a) orchestrator can dispatch `task`, use `orchestrator_state`, `mode_swap`, `tool_check`; (b) build agent gets full tool access; (c) architect agent can `write` and `edit`; (d) read-only agents (router, analyzer, skill_librarian) have `bash`/`webfetch` access correctly gated. | security-reviewer, architecture-designer |
 
 ### Phase C: Effect-TS Integration (Priority: High)
 
@@ -232,7 +232,7 @@ bun test test/router/ test/capability/ test/security/ test/api-intel/ test/simul
 # Remove untracked orchestrator files
 rm -rf packages/opencode/src/orchestrator
 rm packages/opencode/src/tool/orch_state.ts packages/opencode/src/tool/mode_swap.ts packages/opencode/src/tool/tool_check.ts packages/opencode/src/tool/mode-swap.txt
-rm packages/opencode/src/agent/prompt/analyzer.txt packages/opencode/src/agent/prompt/architect-planner.txt packages/opencode/src/agent/prompt/orchestrator.txt packages/opencode/src/agent/prompt/router.txt packages/opencode/src/agent/prompt/security.txt packages/opencode/src/agent/prompt/skill-librarian.txt packages/opencode/src/agent/prompt/system-environment.txt
+rm packages/opencode/src/agent/prompt/analyzer.txt packages/opencode/src/agent/prompt/architect-planner.txt packages/opencode/src/agent/prompt/orchestrator.txt packages/opencode/src/agent/prompt/router.txt packages/opencode/src/agent/prompt/security.txt packages/opencode/src/agent/prompt/skill_librarian.txt packages/opencode/src/agent/prompt/system-environment.txt
 
 # Remove untracked test files
 rm -rf packages/opencode/test/orchestrator/ packages/opencode/test/agent/security-agent.test.ts packages/opencode/test/correction-memory/ packages/opencode/test/tool/security_review.test.ts packages/opencode/test/tui/
@@ -323,7 +323,7 @@ packages/opencode/src/agent/prompt/
   ├── orchestrator.txt       (60 lines)
   ├── router.txt
   ├── analyzer.txt
-  ├── skill-librarian.txt
+  ├── skill_librarian.txt
   ├── system-environment.txt
   ├── architect-planner.txt  (17 lines)
   └── security.txt
@@ -347,7 +347,7 @@ packages/opencode/test/
 ## Appendix B: Modified File Inventory
 
 ```
-packages/opencode/src/agent/agent.ts       (+6 agents: orchestrator, analyzer, skill-librarian, system-env, architect, router)
+packages/opencode/src/agent/agent.ts       (+6 agents: orchestrator, analyzer, skill_librarian, system_env, architect, router)
 packages/opencode/src/tool/registry.ts     (+3 tools: orchState, modeSwap, toolCheck)
 packages/opencode/src/config/config.ts     (+security.* config fields)
 packages/opencode/src/correction-memory/   (index.ts, schema.ts)

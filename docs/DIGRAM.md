@@ -232,7 +232,7 @@ graph LR
     PHASE1 --> PHASE2
 
     subgraph "Phase 2: DISCOVERY"
-        PHASE2["skill-librarian
+        PHASE2["skill_librarian
         Queries available skills
         Selects relevant ones"]
     end
@@ -240,7 +240,7 @@ graph LR
     PHASE2 --> PHASE3
 
     subgraph "Phase 3: READINESS"
-        PHASE3["system-env
+        PHASE3["system_env
         Checks host tool availability
         Reports missing prerequisites"]
     end
@@ -363,12 +363,12 @@ stateDiagram-v2
     end note
 
     note right of Phase2_Discovery
-        Tools: task(skill-librarian)
+        Tools: task(skill_librarian)
         + orchestrator_state
     end note
 
     note right of Phase3_Readiness
-        Tools: task(system-env)
+        Tools: task(system_env)
         + tool_check
         + orchestrator_state
     end note
@@ -874,11 +874,11 @@ sequenceDiagram
     Analyzer-->>Orchestrator: State of Play report
     Orchestrator->>Orchestrator: orchestrator_state(update_report)
 
-    Orchestrator->>SkillLib: task(skill-librarian)
+    Orchestrator->>SkillLib: task(skill_librarian)
     SkillLib->>SkillLib: Query available skills
     SkillLib-->>Orchestrator: Selected skills list
 
-    Orchestrator->>SysEnv: task(system-env)
+    Orchestrator->>SysEnv: task(system_env)
     SysEnv->>SysEnv: Check host tools
     SysEnv-->>Orchestrator: Tool availability report
 

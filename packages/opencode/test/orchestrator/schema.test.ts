@@ -36,7 +36,7 @@ test("PhaseLabel maps all phases", () => {
 test("PhaseAgent maps all phases", () => {
   const { PhaseAgent } = require("../../src/orchestrator/types")
   expect(PhaseAgent["1"]).toContain("Analyzer")
-  expect(PhaseAgent["2"]).toContain("Skill-Librarian")
+  expect(PhaseAgent["2"]).toContain("Skill_Librarian")
   expect(PhaseAgent["3"]).toContain("System-Environment")
   expect(PhaseAgent["4"]).toContain("Architect-Planner")
   expect(PhaseAgent["5"]).toContain("Orchestrator-Main")

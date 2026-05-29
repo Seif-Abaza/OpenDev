@@ -141,7 +141,7 @@ export namespace Agent {
                   },
                   edit: {
                     "*": "deny",
-                    [path.join(".opencode", "plans", "*.md")]: "allow",
+                    [path.join(".opencode", ".opendev", "plans", "*.md")]: "allow",
                     [path.relative(Instance.worktree, path.join(Global.Path.data, path.join("plans", "*.md")))]:
                       "allow",
                   },
@@ -279,8 +279,8 @@ export namespace Agent {
               options: {},
               native: true,
             },
-            "skill-librarian": {
-              name: "skill-librarian",
+            skill_librarian: {
+              name: "skill_librarian",
               description:
                 "Phase 2 agent. Queries available skills and selects relevant ones for the implementation phase.",
               mode: "subagent",
@@ -299,8 +299,8 @@ export namespace Agent {
               options: {},
               native: true,
             },
-            "system-env": {
-              name: "system-env",
+            system_env: {
+              name: "system_env",
               description: "Phase 3 agent. Cross-references required toolset against host machine installations.",
               mode: "subagent",
               permission: Permission.merge(
